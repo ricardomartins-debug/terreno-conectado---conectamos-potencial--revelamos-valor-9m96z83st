@@ -48,6 +48,7 @@ import {
   Archive,
   ExternalLink,
   AlertCircle,
+  MessageSquare,
 } from 'lucide-react'
 
 interface LandDetailsSheetProps {
@@ -59,6 +60,69 @@ interface LandDetailsSheetProps {
   stages: Stage[]
 }
 
+// Sub-componente para comentários rápidos de parceiros e equipe no histórico
+function PartnerQuickComment({
+  landId,
+  onCommentAdded,
+}: {
+  landId: string
+  onCommentAdded: () => Promise<void>
+}) {
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const [comment, setComment] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!comment.trim()) return
+    setSending(true)
+    try {
+      await historyService.addNote(
+        landId,
+        `[Comentário do Parceiro]: ${comment.trim()}`,
+        user?.name || 'Parceiro',
+      )
+      toast({ title: 'Comentário registrado' })
+      setComment('')
+      await onCommentAdded()
+    } catch {
+      toast({ variant: 'destructive', title: 'Erro ao enviar comentário' })
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSend}
+      className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2"
+    >
+      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+        <MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Adicionar Comentário / Devolutiva
+        sobre a Área
+      </span>
+      <div className="flex gap-2">
+        <input
+          type="text"
+          placeholder="Escreva sua análise, interesse ou observação..."
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          className="flex-1 h-8 px-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          disabled={sending || !comment.trim()}
+          className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+        >
+          {sending ? 'Enviando...' : 'Comentar'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 export function LandDetailsSheet({
   land,
   isOpen,
@@ -67,7 +131,7 @@ export function LandDetailsSheet({
   onRefreshBoard,
   stages,
 }: LandDetailsSheetProps) {
-  const { user, canEdit, canViewSensitiveDocs } = useAuth()
+  const { user, isPartner, canEdit, canViewSensitiveDocs } = useAuth()
   const { toast } = useToast()
 
   const [activeTab, setActiveTab] = useState('overview')
@@ -77,21 +141,33 @@ export function LandDetailsSheet({
   const [tasks, setTasks] = useState<LandTask[]>([])
   const [loadingExtras, setLoadingExtras] = useState(false)
 
-  // Carregar dados vinculados
+  // Carregar dados vinculados respeitando o perfil
   const loadExtras = async () => {
     if (!land) return
     setLoadingExtras(true)
     try {
-      const [docsData, histData, propData, taskData] = await Promise.all([
-        documentsService.listByLand(land.id),
-        historyService.listByLand(land.id),
-        proposalsService.listByLand(land.id),
-        tasksService.list(`land_id = "${land.id}"`),
-      ])
-      setDocuments(docsData)
-      setHistory(histData)
-      setProposals(propData)
-      setTasks(taskData)
+      if (isPartner) {
+        // Parceiro não lista propostas financeiras nem tarefas internas da equipe
+        const [docsData, histData] = await Promise.all([
+          documentsService.listByLand(land.id).catch(() => []),
+          historyService.listByLand(land.id).catch(() => []),
+        ])
+        setDocuments(docsData)
+        setHistory(histData)
+        setProposals([])
+        setTasks([])
+      } else {
+        const [docsData, histData, propData, taskData] = await Promise.all([
+          documentsService.listByLand(land.id),
+          historyService.listByLand(land.id),
+          proposalsService.listByLand(land.id),
+          tasksService.list(`land_id = "${land.id}"`),
+        ])
+        setDocuments(docsData)
+        setHistory(histData)
+        setProposals(propData)
+        setTasks(taskData)
+      }
     } catch (e) {
       console.error(e)
     } finally {
@@ -234,18 +310,22 @@ export function LandDetailsSheet({
               >
                 <FileText className="w-3.5 h-3.5" /> Anexos ({documents.length})
               </TabsTrigger>
-              <TabsTrigger
-                value="proposals"
-                className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
-              >
-                <HandCoins className="w-3.5 h-3.5" /> Propostas ({proposals.length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="tasks"
-                className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
-              >
-                <CalendarCheck2 className="w-3.5 h-3.5" /> Tarefas ({tasks.length})
-              </TabsTrigger>
+              {!isPartner && (
+                <TabsTrigger
+                  value="proposals"
+                  className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+                >
+                  <HandCoins className="w-3.5 h-3.5" /> Propostas ({proposals.length})
+                </TabsTrigger>
+              )}
+              {!isPartner && (
+                <TabsTrigger
+                  value="tasks"
+                  className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+                >
+                  <CalendarCheck2 className="w-3.5 h-3.5" /> Tarefas ({tasks.length})
+                </TabsTrigger>
+              )}
               <TabsTrigger
                 value="history"
                 className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
@@ -310,6 +390,9 @@ export function LandDetailsSheet({
                   </span>
                 </div>
               </div>
+
+              {/* Seção de Comentário para Parceiro */}
+              {isPartner && <PartnerQuickComment landId={land.id} onCommentAdded={loadExtras} />}
 
               {/* Informações da Área e Documentação */}
               <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
@@ -409,44 +492,56 @@ export function LandDetailsSheet({
                 )}
               </div>
 
-              {/* Proprietários Cadastrados */}
+              {/* Proprietários Cadastrados (Protegido: Parceiro NÃO vê CPF/CNPJ nem contatos sensíveis) */}
               <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-blue-600" />
-                  Proprietários / Terrenistas ({ownersList.length})
+                  {isPartner
+                    ? 'Origem da Titularidade / Terrenistas'
+                    : `Proprietários / Terrenistas (${ownersList.length})`}
                 </h4>
                 {ownersList.length === 0 ? (
                   <p className="text-xs text-slate-500">Nenhum proprietário detalhado.</p>
                 ) : (
                   <div className="space-y-2">
-                    {ownersList.map((owner, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 bg-slate-50 rounded-lg border border-slate-200/70 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-900">{owner.name}</span>
-                          {owner.share_percent !== undefined && (
-                            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-                              Participação: {owner.share_percent}%
-                            </span>
+                    {ownersList.map((owner, idx) => {
+                      // Se for parceiro, oculta CPF/CNPJ, telefone, whatsapp e email
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-slate-50 rounded-lg border border-slate-200/70 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900">{owner.name}</span>
+                            {owner.share_percent !== undefined && !isPartner && (
+                              <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                                Participação: {owner.share_percent}%
+                              </span>
+                            )}
+                          </div>
+                          {!isPartner ? (
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-600 text-[11px] pt-1">
+                              {owner.document_id && canViewSensitiveDocs && (
+                                <span>Doc: {owner.document_id}</span>
+                              )}
+                              {owner.phone && <span>Tel: {owner.phone}</span>}
+                              {owner.whatsapp && <span>Whats: {owner.whatsapp}</span>}
+                              {owner.email && <span>Email: {owner.email}</span>}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-400 italic pt-0.5">
+                              Dados documentais e de contato direto sob gestão exclusiva da Soma
+                              Imóveis.
+                            </p>
+                          )}
+                          {owner.preferences && !isPartner && (
+                            <p className="text-slate-600 italic text-[11px] pt-1 border-t border-slate-200/50">
+                              Preferências: {owner.preferences}
+                            </p>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-600 text-[11px] pt-1">
-                          {owner.document_id && canViewSensitiveDocs && (
-                            <span>Doc: {owner.document_id}</span>
-                          )}
-                          {owner.phone && <span>Tel: {owner.phone}</span>}
-                          {owner.whatsapp && <span>Whats: {owner.whatsapp}</span>}
-                          {owner.email && <span>Email: {owner.email}</span>}
-                        </div>
-                        {owner.preferences && (
-                          <p className="text-slate-600 italic text-[11px] pt-1 border-t border-slate-200/50">
-                            Preferências: {owner.preferences}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -530,20 +625,24 @@ export function LandDetailsSheet({
               />
             </TabsContent>
 
-            {/* ABA 3: PROPOSTAS E NEGOCIAÇÃO */}
-            <TabsContent value="proposals" className="mt-0">
-              <LandProposalsTab landId={land.id} proposals={proposals} onRefresh={loadExtras} />
-            </TabsContent>
+            {/* ABA 3: PROPOSTAS E NEGOCIAÇÃO (Apenas Equipe Interna) */}
+            {!isPartner && (
+              <TabsContent value="proposals" className="mt-0">
+                <LandProposalsTab landId={land.id} proposals={proposals} onRefresh={loadExtras} />
+              </TabsContent>
+            )}
 
-            {/* ABA 4: TAREFAS E AGENDA */}
-            <TabsContent value="tasks" className="mt-0">
-              <LandTasksTab
-                landId={land.id}
-                landCodeName={`${land.code} - ${land.name}`}
-                tasks={tasks}
-                onRefresh={loadExtras}
-              />
-            </TabsContent>
+            {/* ABA 4: TAREFAS E AGENDA (Apenas Equipe Interna) */}
+            {!isPartner && (
+              <TabsContent value="tasks" className="mt-0">
+                <LandTasksTab
+                  landId={land.id}
+                  landCodeName={`${land.code} - ${land.name}`}
+                  tasks={tasks}
+                  onRefresh={loadExtras}
+                />
+              </TabsContent>
+            )}
 
             {/* ABA 5: HISTÓRICO E AUDITORIA */}
             <TabsContent value="history" className="mt-0">

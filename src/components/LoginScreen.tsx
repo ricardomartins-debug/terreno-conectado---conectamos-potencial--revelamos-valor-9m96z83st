@@ -32,6 +32,11 @@ export function LoginScreen() {
     setPassword('Skip@Pass')
   }
 
+  const fillDemoPartner = () => {
+    setEmail('paulo@habitaeng.com.br')
+    setPassword('Skip@Pass')
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -125,6 +130,17 @@ export function LoginScreen() {
                     className="text-blue-600 hover:underline font-sans font-medium"
                   >
                     Usar dados
+                  </button>
+                </div>
+
+                <div className="mt-2 pt-2 border-t border-blue-100 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-600">Portal do Parceiro:</span>
+                  <button
+                    type="button"
+                    onClick={fillDemoPartner}
+                    className="text-indigo-600 hover:underline font-medium"
+                  >
+                    Entrar como Parceiro (Habita Eng.)
                   </button>
                 </div>
               </div>

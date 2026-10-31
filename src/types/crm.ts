@@ -1,6 +1,6 @@
 // Tipos principais do sistema Soma Imóveis - Gestão de Terrenos
 
-export type UserRole = 'admin' | 'gestor' | 'colaborador' | 'consulta'
+export type UserRole = 'admin' | 'gestor' | 'colaborador' | 'consulta' | 'parceiro'
 
 export interface User {
   id: string
@@ -9,6 +9,30 @@ export interface User {
   role?: UserRole
   phone?: string
   avatar?: string
+  partner_id?: string
+  created: string
+  updated: string
+}
+
+export type PartnerActionPermission = 'view' | 'comment' | 'attach'
+
+export interface PartnerRecord {
+  id: string
+  name: string
+  partner_type?: string
+  contact_name?: string
+  phone?: string
+  whatsapp?: string
+  email?: string
+  notes?: string
+  is_active?: boolean
+  user_id?: string
+  login_email?: string
+  has_login?: boolean
+  default_permission?: PartnerActionPermission
+  allowed_stages?: string[] | string
+  allowed_land_ids?: string[] | string
+  land_permissions?: Record<string, PartnerActionPermission> | string
   created: string
   updated: string
 }

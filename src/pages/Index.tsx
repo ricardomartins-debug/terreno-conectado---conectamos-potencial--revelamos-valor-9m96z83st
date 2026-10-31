@@ -8,13 +8,21 @@ import { LandDetailsSheet } from '@/components/lands/LandDetailsSheet'
 import { DashboardView } from '@/components/views/DashboardView'
 import { TableView } from '@/components/views/TableView'
 import { SettingsView } from '@/components/views/SettingsView'
-import { OwnersView, PartnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
-import { stagesService, landsService, tasksService, settingsService } from '@/services/crmService'
-import type { Land, Stage, LandTask, ProductOptionsSetting } from '@/types/crm'
+import { OwnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
+import { PartnersPortalView } from '@/components/views/PartnersPortalView'
+import { PartnerModal } from '@/components/partners/PartnerModal'
+import {
+  stagesService,
+  landsService,
+  tasksService,
+  settingsService,
+  partnersService,
+} from '@/services/crmService'
+import type { Land, Stage, LandTask, ProductOptionsSetting, PartnerRecord } from '@/types/crm'
 import { Loader2 } from 'lucide-react'
 
 export default function Index() {
-  const { user, isLoading: authLoading } = useAuth()
+  const { user, isLoading: authLoading, isPartner } = useAuth()
 
   // Navegação
   const [currentTab, setCurrentTab] = useState<NavTab>('kanban')
@@ -23,6 +31,7 @@ export default function Index() {
   const [stages, setStages] = useState<Stage[]>([])
   const [lands, setLands] = useState<Land[]>([])
   const [tasks, setTasks] = useState<LandTask[]>([])
+  const [partners, setPartners] = useState<PartnerRecord[]>([])
   const [productOptions, setProductOptions] = useState<ProductOptionsSetting>({
     categories: [
       'Residencial',
@@ -43,6 +52,10 @@ export default function Index() {
   const [editingLand, setEditingLand] = useState<Land | null>(null)
   const [defaultStageIdForNew, setDefaultStageIdForNew] = useState<string | undefined>(undefined)
 
+  // Modal de Parceiro
+  const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false)
+  const [editingPartner, setEditingPartner] = useState<PartnerRecord | null>(null)
+
   // Ficha Detalhada (Painel Lateral Amplo)
   const [selectedLandForDetails, setSelectedLandForDetails] = useState<Land | null>(null)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
@@ -52,20 +65,37 @@ export default function Index() {
     if (!user) return
     setDataLoading(true)
     try {
-      const [stagesData, landsData, tasksData, prodData] = await Promise.all([
-        stagesService.list(),
-        landsService.list(),
-        tasksService.list(),
-        settingsService.getProductOptions(),
-      ])
-      setStages(stagesData)
-      setLands(landsData)
-      setTasks(tasksData)
-      setProductOptions(prodData)
+      let currentLands: Land[] = []
+      // Se for parceiro, carrega apenas o que tem permissão
+      if (isPartner) {
+        const [stagesData, landsData] = await Promise.all([
+          stagesService.list(),
+          landsService.list(),
+        ])
+        currentLands = landsData
+        setStages(stagesData)
+        setLands(landsData)
+        setTasks([])
+        setPartners([])
+      } else {
+        const [stagesData, landsData, tasksData, prodData, partnersData] = await Promise.all([
+          stagesService.list(),
+          landsService.list(),
+          tasksService.list(),
+          settingsService.getProductOptions(),
+          partnersService.list(),
+        ])
+        currentLands = landsData
+        setStages(stagesData)
+        setLands(landsData)
+        setTasks(tasksData)
+        setProductOptions(prodData)
+        setPartners(partnersData)
+      }
 
       // Se havia um terreno aberto nos detalhes, atualizar seus dados
       if (selectedLandForDetails) {
-        const fresh = landsData.find((l) => l.id === selectedLandForDetails.id)
+        const fresh = currentLands.find((l) => l.id === selectedLandForDetails.id)
         if (fresh) setSelectedLandForDetails(fresh)
       }
     } catch (err) {
@@ -83,6 +113,7 @@ export default function Index() {
 
   // Abertura do Modal de Novo Terreno
   const handleOpenNewLand = (defaultStageId?: string) => {
+    if (isPartner) return
     setEditingLand(null)
     setDefaultStageIdForNew(defaultStageId)
     setIsFormOpen(true)
@@ -90,6 +121,7 @@ export default function Index() {
 
   // Abertura de Edição
   const handleEditLand = (land: Land) => {
+    if (isPartner) return
     setEditingLand(land)
     setIsFormOpen(true)
   }
@@ -98,6 +130,17 @@ export default function Index() {
   const handleSelectLand = (land: Land) => {
     setSelectedLandForDetails(land)
     setIsDetailsOpen(true)
+  }
+
+  // Gestão de Parceiros
+  const handleOpenNewPartner = () => {
+    setEditingPartner(null)
+    setIsPartnerModalOpen(true)
+  }
+
+  const handleEditPartner = (partner: PartnerRecord) => {
+    setEditingPartner(partner)
+    setIsPartnerModalOpen(true)
   }
 
   // Se não autenticado, renderizar Login corporativo
@@ -166,10 +209,14 @@ export default function Index() {
             />
           )}
 
-          {currentTab === 'partners' && (
-            <PartnersView
+          {currentTab === 'partners' && !isPartner && (
+            <PartnersPortalView
               lands={lands.filter((l) => !l.is_archived)}
+              partners={partners}
+              stages={stages}
               onSelectLand={handleSelectLand}
+              onOpenNewPartner={handleOpenNewPartner}
+              onEditPartner={handleEditPartner}
             />
           )}
 
@@ -199,6 +246,16 @@ export default function Index() {
           )}
         </div>
       </main>
+
+      {/* Modal de Cadastro e Gestão de Parceiros */}
+      <PartnerModal
+        isOpen={isPartnerModalOpen}
+        onClose={() => setIsPartnerModalOpen(false)}
+        onSaved={loadInitialData}
+        partner={editingPartner}
+        stages={stages}
+        lands={lands}
+      />
 
       {/* Modal Completo de Cadastro / Edição de Terrenos (8 Seções) */}
       <LandFormModal

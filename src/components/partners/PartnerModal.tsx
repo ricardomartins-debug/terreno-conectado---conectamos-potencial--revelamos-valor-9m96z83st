@@ -1,0 +1,806 @@
+import React, { useState } from 'react'
+import type { PartnerRecord, Stage, Land, PartnerActionPermission } from '@/types/crm'
+import { safeJsonParse } from '@/lib/formatters'
+import { partnersService } from '@/services/crmService'
+import { useToast } from '@/hooks/use-toast'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Handshake,
+  Shield,
+  KeyRound,
+  Check,
+  Search,
+  Layers,
+  FileCheck2,
+  MessageSquare,
+  Paperclip,
+  Eye,
+  Loader2,
+  Trash2,
+} from 'lucide-react'
+
+interface PartnerModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSaved: () => Promise<void>
+  partner: PartnerRecord | null
+  stages: Stage[]
+  lands: Land[]
+}
+
+const PARTNER_TYPES = [
+  'Co-incorporador',
+  'Construtor / Construtora',
+  'Corretor Parceiro',
+  'Imobiliária Parceira',
+  'Empresa de Engenharia',
+  'Fundo de Investimento / Family Office',
+  'Consultor Urbanístico / Jurídico',
+  'Outro',
+]
+
+export function PartnerModal({
+  isOpen,
+  onClose,
+  onSaved,
+  partner,
+  stages,
+  lands,
+}: PartnerModalProps) {
+  const { toast } = useToast()
+  const isEditing = Boolean(partner?.id)
+
+  const [activeTab, setActiveTab] = useState<'info' | 'permissions' | 'access'>('info')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Dados Cadastrais
+  const [name, setName] = useState('')
+  const [partnerType, setPartnerType] = useState(PARTNER_TYPES[0])
+  const [contactName, setContactName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [whatsapp, setWhatsapp] = useState('')
+  const [email, setEmail] = useState('')
+  const [notes, setNotes] = useState('')
+  const [isActive, setIsActive] = useState(true)
+
+  // Permissões
+  const [defaultPermission, setDefaultPermission] = useState<PartnerActionPermission>('view')
+  const [selectedStageIds, setSelectedStageIds] = useState<string[]>([])
+  const [selectedLandIds, setSelectedLandIds] = useState<string[]>([])
+  const [landSpecificPerms, setLandSpecificPerms] = useState<
+    Record<string, PartnerActionPermission>
+  >({})
+  const [landSearchQuery, setLandSearchQuery] = useState('')
+
+  // Acesso / Credenciais
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [isSavingUser, setIsSavingUser] = useState(false)
+
+  // Inicializar estado quando o modal abre ou parceiro muda
+  React.useEffect(() => {
+    if (isOpen) {
+      if (partner) {
+        setName(partner.name || '')
+        setPartnerType(partner.partner_type || PARTNER_TYPES[0])
+        setContactName(partner.contact_name || '')
+        setPhone(partner.phone || '')
+        setWhatsapp(partner.whatsapp || '')
+        setEmail(partner.email || '')
+        setNotes(partner.notes || '')
+        setIsActive(partner.is_active !== false)
+        setDefaultPermission(partner.default_permission || 'view')
+
+        const pStages = safeJsonParse<string[]>(partner.allowed_stages, [])
+        const pLands = safeJsonParse<string[]>(partner.allowed_land_ids, [])
+        const pPerms = safeJsonParse<Record<string, PartnerActionPermission>>(
+          partner.land_permissions,
+          {},
+        )
+        setSelectedStageIds(pStages)
+        setSelectedLandIds(pLands)
+        setLandSpecificPerms(pPerms)
+
+        setLoginEmail(partner.login_email || partner.email || '')
+        setLoginPassword('')
+      } else {
+        // Novo cadastro
+        setName('')
+        setPartnerType(PARTNER_TYPES[0])
+        setContactName('')
+        setPhone('')
+        setWhatsapp('')
+        setEmail('')
+        setNotes('')
+        setIsActive(true)
+        setDefaultPermission('view')
+        setSelectedStageIds([])
+        setSelectedLandIds([])
+        setLandSpecificPerms({})
+        setLoginEmail('')
+        setLoginPassword('')
+      }
+      setActiveTab('info')
+      setLandSearchQuery('')
+    }
+  }, [isOpen, partner])
+
+  // Lógica de toggle de etapa
+  const toggleStage = (stageId: string) => {
+    setSelectedStageIds((prev) =>
+      prev.includes(stageId) ? prev.filter((id) => id !== stageId) : [...prev, stageId],
+    )
+  }
+
+  // Lógica de toggle de terreno individual
+  const toggleLand = (landId: string) => {
+    setSelectedLandIds((prev) => {
+      if (prev.includes(landId)) {
+        const next = prev.filter((id) => id !== landId)
+        const updatedPerms = { ...landSpecificPerms }
+        delete updatedPerms[landId]
+        setLandSpecificPerms(updatedPerms)
+        return next
+      } else {
+        return [...prev, landId]
+      }
+    })
+  }
+
+  // Alterar permissão de um terreno
+  const setPermissionForLand = (landId: string, perm: PartnerActionPermission) => {
+    setLandSpecificPerms((prev) => ({
+      ...prev,
+      [landId]: perm,
+    }))
+  }
+
+  // Salvar cadastro do parceiro
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    if (!name.trim()) {
+      toast({ variant: 'destructive', title: 'Nome obrigatório' })
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const payload: Partial<PartnerRecord> = {
+        name: name.trim(),
+        partner_type: partnerType,
+        contact_name: contactName.trim(),
+        phone: phone.trim(),
+        whatsapp: whatsapp.trim() || phone.trim(),
+        email: email.trim().toLowerCase(),
+        notes: notes.trim(),
+        is_active: isActive,
+        default_permission: defaultPermission,
+        allowed_stages: selectedStageIds,
+        allowed_land_ids: selectedLandIds,
+        land_permissions: landSpecificPerms,
+      }
+
+      let saved: PartnerRecord
+      if (isEditing && partner) {
+        saved = await partnersService.update(partner.id, payload)
+        toast({ title: 'Parceiro atualizado com sucesso' })
+      } else {
+        saved = await partnersService.create(payload)
+        toast({ title: 'Parceiro cadastrado com sucesso' })
+      }
+
+      // Se informou credenciais para criar login direto no cadastro novo
+      if (!isEditing && loginEmail.trim() && loginPassword.trim()) {
+        try {
+          await partnersService.manageUserCredentials({
+            partnerId: saved.id,
+            email: loginEmail.trim().toLowerCase(),
+            password: loginPassword.trim(),
+            action: 'create',
+          })
+          toast({ title: 'Login do parceiro criado com sucesso' })
+        } catch (err: any) {
+          toast({
+            variant: 'destructive',
+            title: 'Parceiro salvo, mas erro ao criar login',
+            description: err.message || 'Verifique o e-mail e tente novamente.',
+          })
+        }
+      }
+
+      await onSaved()
+      onClose()
+    } catch (err: any) {
+      console.error(err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar parceiro',
+        description: err.message || 'Falha ao comunicar com o servidor.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Criar ou resetar credenciais de acesso
+  const handleManageCredentials = async (action: 'create' | 'reset_password') => {
+    if (!partner?.id) {
+      toast({
+        variant: 'destructive',
+        title: 'Salve o parceiro primeiro antes de gerenciar o login',
+      })
+      return
+    }
+
+    if (action === 'create' && !loginEmail.trim()) {
+      toast({ variant: 'destructive', title: 'Informe o e-mail de acesso' })
+      return
+    }
+    if (!loginPassword || loginPassword.length < 8) {
+      toast({
+        variant: 'destructive',
+        title: 'A senha deve ter no mínimo 8 caracteres',
+      })
+      return
+    }
+
+    setIsSavingUser(true)
+    try {
+      await partnersService.manageUserCredentials({
+        partnerId: partner.id,
+        email: loginEmail.trim().toLowerCase(),
+        password: loginPassword,
+        action,
+      })
+      toast({
+        title:
+          action === 'create'
+            ? 'Acesso de login criado com sucesso!'
+            : 'Senha redefinida com sucesso!',
+      })
+      setLoginPassword('')
+      await onSaved()
+    } catch (err: any) {
+      console.error(err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao gerenciar credenciais',
+        description: err.message || 'Falha ao atualizar acesso.',
+      })
+    } finally {
+      setIsSavingUser(false)
+    }
+  }
+
+  // Excluir parceiro
+  const handleDelete = async () => {
+    if (!partner?.id) return
+    if (!confirm(`Deseja realmente remover o parceiro "${partner.name}"?`)) return
+    try {
+      await partnersService.delete(partner.id)
+      toast({ title: 'Parceiro excluído' })
+      await onSaved()
+      onClose()
+    } catch (err) {
+      toast({ variant: 'destructive', title: 'Erro ao excluir parceiro' })
+    }
+  }
+
+  // Filtrar terrenos na busca da aba de permissões
+  const filteredLands = lands.filter((l) => {
+    if (!landSearchQuery) return true
+    const q = landSearchQuery.toLowerCase()
+    return (
+      l.code?.toLowerCase().includes(q) ||
+      l.name?.toLowerCase().includes(q) ||
+      l.city?.toLowerCase().includes(q)
+    )
+  })
+
+  // Terrenos cobertos por etapa
+  const landsCoveredByStages = lands.filter((l) => selectedStageIds.includes(l.stage_id))
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-3xl w-full max-h-[92vh] p-0 flex flex-col bg-white overflow-hidden">
+        <DialogHeader className="p-5 border-b border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100">
+                <Handshake className="w-5 h-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-lg font-bold text-slate-900">
+                  {isEditing ? `Editar Parceiro: ${partner.name}` : 'Adicionar Novo Parceiro'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  {isEditing
+                    ? 'Gerencie dados cadastrais, controle de terrenos liberados e login de acesso.'
+                    : 'Cadastre a empresa ou profissional parceiro para liberar acesso controlado à carteira.'}
+                </DialogDescription>
+              </div>
+            </div>
+          </div>
+        </DialogHeader>
+
+        {/* Abas */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as any)}
+          className="flex-1 flex flex-col overflow-hidden"
+        >
+          <div className="px-5 border-b border-slate-200 bg-white">
+            <TabsList className="bg-transparent h-11 p-0 gap-2">
+              <TabsTrigger
+                value="info"
+                className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+              >
+                <Handshake className="w-3.5 h-3.5 text-indigo-600" />
+                Dados do Parceiro
+              </TabsTrigger>
+              <TabsTrigger
+                value="permissions"
+                className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+              >
+                <Shield className="w-3.5 h-3.5 text-blue-600" />
+                Permissões de Carteira ({selectedStageIds.length} etapas, {selectedLandIds.length}{' '}
+                ind.)
+              </TabsTrigger>
+              <TabsTrigger
+                value="access"
+                className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                Acesso & Login {partner?.has_login && '✓'}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {/* ABA 1: DADOS GERAIS */}
+            <TabsContent value="info" className="mt-0 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs font-medium text-slate-700">
+                    Nome da Empresa / Parceiro *
+                  </Label>
+                  <Input
+                    placeholder="Ex: Habita Engenharia e Desenvolvimento"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="h-9 text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-700">Tipo de Parceria</Label>
+                  <Select value={partnerType} onValueChange={setPartnerType}>
+                    <SelectTrigger className="h-9 text-xs bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PARTNER_TYPES.map((t) => (
+                        <SelectItem key={t} value={t} className="text-xs">
+                          {t}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-700">
+                    Nome do Contato Principal
+                  </Label>
+                  <Input
+                    placeholder="Ex: Eng. Paulo Roberto"
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-700">Telefone</Label>
+                  <Input
+                    placeholder="(00) 0000-0000"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-slate-700">WhatsApp</Label>
+                  <Input
+                    placeholder="(00) 90000-0000"
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs font-medium text-slate-700">E-mail Comercial</Label>
+                  <Input
+                    type="email"
+                    placeholder="contato@empresa.com.br"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      if (!loginEmail) setLoginEmail(e.target.value)
+                    }}
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs font-medium text-slate-700">
+                    Observações & Histórico
+                  </Label>
+                  <Textarea
+                    placeholder="Histórico da parceria, perfil construtivo de interesse, regiões preferenciais..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={3}
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl sm:col-span-2 border border-slate-200">
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 block">
+                      Parceiro Ativo
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      Parceiros inativos não conseguem autenticar ou visualizar oportunidades.
+                    </span>
+                  </div>
+                  <Switch checked={isActive} onCheckedChange={setIsActive} />
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ABA 2: PERMISSÕES DE CARTEIRA (LOTE POR ETAPA + INDIVIDUAL + AÇÕES) */}
+            <TabsContent value="permissions" className="mt-0 space-y-4">
+              {/* Nível de Ação Padrão */}
+              <div className="p-3.5 bg-blue-50/60 border border-blue-200/80 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                      <Shield className="w-4 h-4 text-blue-600" /> O que o parceiro pode fazer nas
+                      áreas liberadas:
+                    </span>
+                    <p className="text-[11px] text-blue-700 mt-0.5">
+                      Define a permissão geral do parceiro (pode ser refinada área a área abaixo).
+                    </p>
+                  </div>
+                  <Select
+                    value={defaultPermission}
+                    onValueChange={(v) => setDefaultPermission(v as PartnerActionPermission)}
+                  >
+                    <SelectTrigger className="w-48 h-8 text-xs bg-white font-medium border-blue-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="view">Somente Consultar (visualizar)</SelectItem>
+                      <SelectItem value="comment">Consultar e Comentar</SelectItem>
+                      <SelectItem value="attach">Consultar, Comentar e Anexar</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Liberação em Lote por Etapa */}
+              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-indigo-600" />
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">
+                        Liberação em Lote por Etapa do Processo
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Todos os terrenos atuais e futuros nestas etapas ficarão automaticamente
+                        visíveis ao parceiro.
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-semibold">
+                    {selectedStageIds.length} selecionadas
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
+                  {stages.map((st) => {
+                    const isSelected = selectedStageIds.includes(st.id)
+                    const countInStage = lands.filter((l) => l.stage_id === st.id).length
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => toggleStage(st.id)}
+                        className={`p-2.5 rounded-lg border text-left flex items-center justify-between transition-all ${
+                          isSelected
+                            ? 'bg-indigo-50/80 border-indigo-400 text-indigo-950 font-semibold shadow-2xs'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: st.color }}
+                          />
+                          <span className="text-xs truncate">{st.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] text-slate-400">({countInStage})</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Liberação Individual por Terreno */}
+              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileCheck2 className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">
+                        Liberação Individual de Terrenos Específicos
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Selecione áreas pontuais que este parceiro pode analisar, mesmo fora das
+                        etapas liberadas em lote.
+                      </p>
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-semibold self-start sm:self-auto"
+                  >
+                    {selectedLandIds.length} terrenos individuais
+                  </Badge>
+                </div>
+
+                {/* Barra de busca de terrenos */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <Input
+                    placeholder="Buscar terreno por código, nome ou cidade..."
+                    value={landSearchQuery}
+                    onChange={(e) => setLandSearchQuery(e.target.value)}
+                    className="h-8 pl-8 text-xs bg-slate-50"
+                  />
+                </div>
+
+                {/* Lista de seleção */}
+                <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100">
+                  {filteredLands.map((l) => {
+                    const isIndividuallySelected = selectedLandIds.includes(l.id)
+                    const isCoveredByStage = selectedStageIds.includes(l.stage_id)
+                    const currentPerm = landSpecificPerms[l.id] || defaultPermission
+
+                    return (
+                      <div
+                        key={l.id}
+                        className={`p-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors ${
+                          isIndividuallySelected
+                            ? 'bg-blue-50/70 border border-blue-200'
+                            : isCoveredByStage
+                              ? 'bg-indigo-50/30'
+                              : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <label className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isIndividuallySelected || isCoveredByStage}
+                            disabled={isCoveredByStage}
+                            onChange={() => toggleLand(l.id)}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+                          />
+                          <div className="min-w-0">
+                            <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-100/70 px-1.5 py-0.2 rounded mr-1.5">
+                              {l.code}
+                            </span>
+                            <span className="font-medium text-slate-800 truncate">{l.name}</span>
+                            <span className="text-[11px] text-slate-400 ml-1.5">({l.city})</span>
+                            {isCoveredByStage && (
+                              <span className="ml-2 text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">
+                                Liberado por Etapa
+                              </span>
+                            )}
+                          </div>
+                        </label>
+
+                        {/* Seletor de permissão por terreno */}
+                        {(isIndividuallySelected || isCoveredByStage) && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Select
+                              value={currentPerm}
+                              onValueChange={(val) =>
+                                setPermissionForLand(l.id, val as PartnerActionPermission)
+                              }
+                            >
+                              <SelectTrigger className="h-7 text-[11px] w-36 bg-white border-slate-200">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="view">Somente Consultar</SelectItem>
+                                <SelectItem value="comment">Comentar</SelectItem>
+                                <SelectItem value="attach">Anexar Documentos</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </TabsContent>
+
+            {/* ABA 3: ACESSO & LOGIN PRÓPRIO */}
+            <TabsContent value="access" className="mt-0 space-y-4">
+              <div className="p-4 bg-amber-50/50 border border-amber-200/80 rounded-xl space-y-3">
+                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
+                  <KeyRound className="w-4 h-4 text-amber-600" />
+                  <span>Acesso por E-mail e Senha no Sistema</span>
+                </div>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  O parceiro usará estas credenciais na mesma tela de login do Soma Imóveis. Ao
+                  entrar, ele verá <strong>apenas</strong> a carteira liberada na aba Permissões,
+                  sem acesso a Dashboard, Proprietários, Documentos sensíveis de terceiros ou
+                  Configurações.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-slate-700">
+                      E-mail de Login do Parceiro
+                    </Label>
+                    <Input
+                      type="email"
+                      placeholder="usuario@parceiro.com.br"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      className="h-9 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium text-slate-700">
+                      {partner?.has_login
+                        ? 'Nova Senha (min. 8 caracteres)'
+                        : 'Senha de Acesso (min. 8 caracteres)'}
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="••••••••"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      className="h-9 text-xs bg-white"
+                    />
+                  </div>
+                </div>
+
+                {isEditing ? (
+                  <div className="flex items-center justify-between pt-2 border-t border-amber-200/60">
+                    <span className="text-xs text-slate-600">
+                      Status do login:{' '}
+                      {partner.has_login ? (
+                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          Acesso Ativo ({partner.login_email})
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-amber-700">
+                          Nenhum login criado ainda
+                        </span>
+                      )}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        handleManageCredentials(partner.has_login ? 'reset_password' : 'create')
+                      }
+                      disabled={isSavingUser}
+                      className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium"
+                    >
+                      {isSavingUser ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                          Salvando acesso...
+                        </>
+                      ) : partner.has_login ? (
+                        'Redefinir Senha'
+                      ) : (
+                        'Criar Login do Parceiro'
+                      )}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 italic pt-1">
+                    * Ao salvar este novo parceiro com e-mail e senha informados, a conta de acesso
+                    será criada automaticamente.
+                  </p>
+                )}
+              </div>
+            </TabsContent>
+          </div>
+        </Tabs>
+
+        {/* Rodapé com Ações */}
+        <DialogFooter className="p-4 border-t border-slate-100 bg-slate-50 flex flex-row items-center justify-between">
+          <div>
+            {isEditing && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleDelete}
+                className="text-xs text-red-600 hover:bg-red-50 hover:text-red-700 gap-1.5 h-8"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Excluir Parceiro
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="text-xs h-8"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleSave()}
+              disabled={isSubmitting}
+              className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-1.5"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                'Salvar Parceiro'
+              )}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

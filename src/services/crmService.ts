@@ -7,6 +7,7 @@ import type {
   LandProposal,
   LandTask,
   ProductOptionsSetting,
+  PartnerRecord,
 } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
 
@@ -334,6 +335,62 @@ export const tasksService = {
 
   async delete(id: string): Promise<boolean> {
     return await pb.collection('land_tasks').delete(id)
+  },
+}
+
+export const partnersService = {
+  async list(): Promise<PartnerRecord[]> {
+    return await pb.collection('partners').getFullList<PartnerRecord>({
+      sort: 'name',
+    })
+  },
+
+  async getById(id: string): Promise<PartnerRecord> {
+    return await pb.collection('partners').getOne<PartnerRecord>(id)
+  },
+
+  async create(data: Partial<PartnerRecord>): Promise<PartnerRecord> {
+    const payload: any = { ...data }
+    if (payload.allowed_stages && typeof payload.allowed_stages !== 'string') {
+      payload.allowed_stages = JSON.stringify(payload.allowed_stages)
+    }
+    if (payload.allowed_land_ids && typeof payload.allowed_land_ids !== 'string') {
+      payload.allowed_land_ids = JSON.stringify(payload.allowed_land_ids)
+    }
+    if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
+      payload.land_permissions = JSON.stringify(payload.land_permissions)
+    }
+    return await pb.collection('partners').create<PartnerRecord>(payload)
+  },
+
+  async update(id: string, data: Partial<PartnerRecord>): Promise<PartnerRecord> {
+    const payload: any = { ...data }
+    if (payload.allowed_stages && typeof payload.allowed_stages !== 'string') {
+      payload.allowed_stages = JSON.stringify(payload.allowed_stages)
+    }
+    if (payload.allowed_land_ids && typeof payload.allowed_land_ids !== 'string') {
+      payload.allowed_land_ids = JSON.stringify(payload.allowed_land_ids)
+    }
+    if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
+      payload.land_permissions = JSON.stringify(payload.land_permissions)
+    }
+    return await pb.collection('partners').update<PartnerRecord>(id, payload)
+  },
+
+  async delete(id: string): Promise<boolean> {
+    return await pb.collection('partners').delete(id)
+  },
+
+  async manageUserCredentials(params: {
+    partnerId: string
+    email?: string
+    password?: string
+    action: 'create' | 'reset_password'
+  }): Promise<{ success: boolean; message?: string }> {
+    return await pb.send('/backend/v1/partner-portal/manage-user', {
+      method: 'POST',
+      body: params,
+    })
   },
 }
 

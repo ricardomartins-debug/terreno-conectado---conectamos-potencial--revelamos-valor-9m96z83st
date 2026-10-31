@@ -55,8 +55,10 @@ export function LandDocumentsTab({
   documents,
   onRefresh,
 }: LandDocumentsTabProps) {
-  const { user, canEdit } = useAuth()
+  const { user, isPartner, canEdit } = useAuth()
   const { toast } = useToast()
+  // Parceiro pode anexar se o sistema permitir (ou equipe interna que tem canEdit)
+  const canUpload = canEdit || isPartner
 
   const [isUploading, setIsUploading] = useState(false)
   const [showUploadForm, setShowUploadForm] = useState(false)
@@ -147,14 +149,20 @@ export function LandDocumentsTab({
             Armazenamento real seguro de certidões, matrículas, plantas e minutas contratuais.
           </p>
         </div>
-        {canEdit && (
+        {canUpload && (
           <Button
             size="sm"
             onClick={() => setShowUploadForm(!showUploadForm)}
             className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{showUploadForm ? 'Fechar Envio' : 'Novo Anexo'}</span>
+            <span>
+              {showUploadForm
+                ? 'Fechar Envio'
+                : isPartner
+                  ? 'Anexar Estudo / Arquivo'
+                  : 'Novo Anexo'}
+            </span>
           </Button>
         )}
       </div>

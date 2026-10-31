@@ -6,6 +6,7 @@ interface AuthContextType {
   user: User | null
   isLoading: boolean
   role: UserRole
+  isPartner: boolean
   canEdit: boolean
   canViewSensitiveDocs: boolean
   login: (email: string, password: string) => Promise<void>
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const role: UserRole = user?.role || 'admin'
+  const isPartner = role === 'parceiro'
   const canEdit = role === 'admin' || role === 'gestor' || role === 'colaborador'
   const canViewSensitiveDocs = role === 'admin' || role === 'gestor'
 
@@ -54,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         role,
+        isPartner,
         canEdit,
         canViewSensitiveDocs,
         login,

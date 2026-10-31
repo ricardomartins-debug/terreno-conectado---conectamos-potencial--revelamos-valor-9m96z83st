@@ -36,7 +36,7 @@ export function KanbanBoard({
   onLandClick,
   onOpenNewLandModal,
 }: KanbanBoardProps) {
-  const { user } = useAuth()
+  const { user, isPartner, canEdit } = useAuth()
   const { toast } = useToast()
   const [filters, setFilters] = useState<FilterState>(initialFilters)
   const [movingLandId, setMovingLandId] = useState<string | null>(null)
@@ -192,24 +192,31 @@ export function KanbanBoard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">Painel de Terrenos</h2>
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+              {isPartner ? 'Carteira Liberada' : 'Painel de Terrenos'}
+            </h2>
             <span className="text-xs font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">
-              Kanban
+              {isPartner ? 'Portal do Parceiro' : 'Kanban'}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Acompanhe o funil de prospecção, estudos técnicos, negociação e landbank.
+            {isPartner
+              ? 'Terrenos e oportunidades liberadas para sua visualização e análise técnica.'
+              : 'Acompanhe o funil de prospecção, estudos técnicos, negociação e landbank.'}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            onClick={() => onOpenNewLandModal()}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs text-xs h-9 gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Novo Terreno</span>
-          </Button>
+          {!isPartner && canEdit && (
+            <Button
+              size="sm"
+              onClick={() => onOpenNewLandModal()}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Novo Terreno</span>
+            </Button>
+          )}
         </div>
       </div>
 

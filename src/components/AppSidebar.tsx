@@ -44,35 +44,41 @@ export function AppSidebar({
   landsCount = 0,
   pendingTasksCount = 0,
 }: AppSidebarProps) {
-  const { user, logout, role } = useAuth()
+  const { user, logout, role, isPartner } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  const navItems = [
+  // Itens de navegação filtrados conforme o perfil do usuário logado.
+  // Parceiro logado vê apenas a carteira permitida (Painel Kanban e Todos os Terrenos),
+  // sem acesso a Dashboard, Proprietários, Configurações, Tarefas ou Relatórios.
+  const allNavItems = [
     {
       id: 'kanban' as NavTab,
-      label: 'Painel de Terrenos',
+      label: isPartner ? 'Minha Carteira Liberada' : 'Painel de Terrenos',
       icon: KanbanSquare,
       badge: landsCount > 0 ? String(landsCount) : undefined,
     },
     {
       id: 'all_lands' as NavTab,
-      label: 'Todos os Terrenos',
+      label: isPartner ? 'Lista de Terrenos' : 'Todos os Terrenos',
       icon: ListFilter,
     },
     {
       id: 'dashboard' as NavTab,
       label: 'Dashboard',
       icon: LayoutDashboard,
+      hideForPartner: true,
     },
     {
       id: 'owners' as NavTab,
       label: 'Proprietários',
       icon: Users2,
+      hideForPartner: true,
     },
     {
       id: 'partners' as NavTab,
       label: 'Parceiros',
       icon: Handshake,
+      hideForPartner: true,
     },
     {
       id: 'tasks' as NavTab,
@@ -80,18 +86,23 @@ export function AppSidebar({
       icon: CalendarCheck2,
       badge: pendingTasksCount > 0 ? String(pendingTasksCount) : undefined,
       badgeVariant: 'destructive' as const,
+      hideForPartner: true,
     },
     {
       id: 'reports' as NavTab,
       label: 'Relatórios',
       icon: FileSpreadsheet,
+      hideForPartner: true,
     },
     {
       id: 'settings' as NavTab,
       label: 'Configurações',
       icon: Settings,
+      hideForPartner: true,
     },
   ]
+
+  const navItems = isPartner ? allNavItems.filter((item) => !item.hideForPartner) : allNavItems
 
   const handleSelect = (tab: NavTab) => {
     onSelectTab(tab)
@@ -103,6 +114,7 @@ export function AppSidebar({
     gestor: 'Gestor',
     colaborador: 'Colaborador',
     consulta: 'Consulta',
+    parceiro: 'Portal do Parceiro',
   }
 
   return (
@@ -163,19 +175,21 @@ export function AppSidebar({
           </div>
         </div>
 
-        {/* Action Button: + Novo Terreno */}
-        <div className="p-3">
-          <Button
-            onClick={() => {
-              onOpenNewLandModal()
-              setMobileOpen(false)
-            }}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-medium py-2 h-10 gap-2 justify-center transition-all"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Novo Terreno</span>
-          </Button>
-        </div>
+        {/* Action Button: + Novo Terreno (Apenas para equipe interna) */}
+        {!isPartner && (
+          <div className="p-3">
+            <Button
+              onClick={() => {
+                onOpenNewLandModal()
+                setMobileOpen(false)
+              }}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-medium py-2 h-10 gap-2 justify-center transition-all"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Novo Terreno</span>
+            </Button>
+          </div>
+        )}
 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">

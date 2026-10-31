@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
 import type { Land, Stage } from '@/types/crm'
 import { formatCurrency, formatArea, formatDateBr } from '@/lib/formatters'
 import {
@@ -33,6 +34,7 @@ type SortField = 'code' | 'name' | 'city' | 'total_area' | 'total_price' | 'sqm_
 type SortDir = 'asc' | 'desc'
 
 export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableViewProps) {
+  const { isPartner, canEdit } = useAuth()
   const [search, setSearch] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
   const [sortField, setSortField] = useState<SortField>('code')
@@ -178,12 +180,14 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
             <Download className="w-3.5 h-3.5 text-blue-600" />
             Exportar CSV / Excel
           </Button>
-          <Button
-            onClick={onOpenNewLand}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
-          >
-            <Building2 className="w-4 h-4" /> Novo Terreno
-          </Button>
+          {!isPartner && canEdit && (
+            <Button
+              onClick={onOpenNewLand}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
+            >
+              <Building2 className="w-4 h-4" /> Novo Terreno
+            </Button>
+          )}
         </div>
       </div>
 

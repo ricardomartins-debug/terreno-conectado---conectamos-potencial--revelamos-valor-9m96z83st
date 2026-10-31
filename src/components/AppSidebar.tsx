@@ -1,0 +1,247 @@
+import { useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
+import {
+  LayoutDashboard,
+  KanbanSquare,
+  ListFilter,
+  Users2,
+  Handshake,
+  CalendarCheck2,
+  FileSpreadsheet,
+  Settings,
+  PlusCircle,
+  LogOut,
+  Building2,
+  Menu,
+  X,
+  UserCheck,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+
+export type NavTab =
+  | 'kanban'
+  | 'all_lands'
+  | 'dashboard'
+  | 'owners'
+  | 'partners'
+  | 'tasks'
+  | 'reports'
+  | 'settings'
+
+interface AppSidebarProps {
+  currentTab: NavTab
+  onSelectTab: (tab: NavTab) => void
+  onOpenNewLandModal: () => void
+  landsCount?: number
+  pendingTasksCount?: number
+}
+
+export function AppSidebar({
+  currentTab,
+  onSelectTab,
+  onOpenNewLandModal,
+  landsCount = 0,
+  pendingTasksCount = 0,
+}: AppSidebarProps) {
+  const { user, logout, role } = useAuth()
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  const navItems = [
+    {
+      id: 'kanban' as NavTab,
+      label: 'Painel de Terrenos',
+      icon: KanbanSquare,
+      badge: landsCount > 0 ? String(landsCount) : undefined,
+    },
+    {
+      id: 'all_lands' as NavTab,
+      label: 'Todos os Terrenos',
+      icon: ListFilter,
+    },
+    {
+      id: 'dashboard' as NavTab,
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'owners' as NavTab,
+      label: 'Proprietários',
+      icon: Users2,
+    },
+    {
+      id: 'partners' as NavTab,
+      label: 'Parceiros',
+      icon: Handshake,
+    },
+    {
+      id: 'tasks' as NavTab,
+      label: 'Tarefas e Agenda',
+      icon: CalendarCheck2,
+      badge: pendingTasksCount > 0 ? String(pendingTasksCount) : undefined,
+      badgeVariant: 'destructive' as const,
+    },
+    {
+      id: 'reports' as NavTab,
+      label: 'Relatórios',
+      icon: FileSpreadsheet,
+    },
+    {
+      id: 'settings' as NavTab,
+      label: 'Configurações',
+      icon: Settings,
+    },
+  ]
+
+  const handleSelect = (tab: NavTab) => {
+    onSelectTab(tab)
+    setMobileOpen(false)
+  }
+
+  const roleLabels: Record<string, string> = {
+    admin: 'Administrador',
+    gestor: 'Gestor',
+    colaborador: 'Colaborador',
+    consulta: 'Consulta',
+  }
+
+  return (
+    <>
+      {/* Mobile Header Bar */}
+      <div className="lg:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-40">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
+            <Building2 className="w-5 h-5" />
+          </div>
+          <span className="font-bold text-slate-800 text-sm">Soma Imóveis</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={onOpenNewLandModal}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-2.5 gap-1"
+          >
+            <PlusCircle className="w-3.5 h-3.5" /> Novo Terreno
+          </Button>
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Backdrop for mobile */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 z-40 lg:hidden backdrop-blur-xs"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar Container */}
+      <aside
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="p-4 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-500/20">
+              <Building2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="font-bold text-base leading-tight text-slate-900 tracking-tight">
+                Soma Imóveis
+              </h1>
+              <p className="text-[11px] font-medium text-blue-600 uppercase tracking-wider">
+                Gestão de Terrenos
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Button: + Novo Terreno */}
+        <div className="p-3">
+          <Button
+            onClick={() => {
+              onOpenNewLandModal()
+              setMobileOpen(false)
+            }}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-medium py-2 h-10 gap-2 justify-center transition-all"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Novo Terreno</span>
+          </Button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const isActive = currentTab === item.id
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleSelect(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 shadow-2xs font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                {item.badge && (
+                  <Badge
+                    variant={item.badgeVariant || (isActive ? 'default' : 'secondary')}
+                    className={`text-[11px] px-1.5 py-0 h-5 font-semibold ${
+                      isActive
+                        ? 'bg-blue-600 text-white hover:bg-blue-600'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {item.badge}
+                  </Badge>
+                )}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* User profile & Logout */}
+        <div className="p-3 border-t border-slate-100 bg-slate-50/50">
+          <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white border border-slate-200/80 shadow-2xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
+                {user?.name?.charAt(0).toUpperCase() || 'U'}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-800 truncate leading-tight">
+                  {user?.name || 'Ricardo Martins'}
+                </p>
+                <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                  <UserCheck className="w-2.5 h-2.5 text-blue-500" />
+                  <span className="truncate">{roleLabels[role] || 'Administrador'}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={logout}
+              title="Sair do sistema"
+              className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </>
+  )
+}

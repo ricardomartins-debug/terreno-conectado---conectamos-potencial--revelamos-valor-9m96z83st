@@ -1,0 +1,388 @@
+import pb from '@/lib/pocketbase/client'
+import type {
+  Stage,
+  Land,
+  LandDocument,
+  LandHistory,
+  LandProposal,
+  LandTask,
+  ProductOptionsSetting,
+} from '@/types/crm'
+import { safeJsonParse } from '@/lib/formatters'
+
+export const stagesService = {
+  async list(): Promise<Stage[]> {
+    const records = await pb.collection('stages').getFullList<Stage>({
+      sort: 'order',
+      filter: 'is_active = true',
+    })
+    return records
+  },
+
+  async listAll(): Promise<Stage[]> {
+    return await pb.collection('stages').getFullList<Stage>({
+      sort: 'order',
+    })
+  },
+
+  async create(data: Partial<Stage>): Promise<Stage> {
+    return await pb.collection('stages').create<Stage>(data)
+  },
+
+  async update(id: string, data: Partial<Stage>): Promise<Stage> {
+    return await pb.collection('stages').update<Stage>(id, data)
+  },
+
+  async delete(id: string): Promise<boolean> {
+    return await pb.collection('stages').delete(id)
+  },
+}
+
+export const landsService = {
+  async list(filter = '', sort = '-created'): Promise<Land[]> {
+    const records = await pb.collection('lands').getFullList<Land>({
+      sort,
+      filter: filter || 'is_archived = false',
+      expand: 'stage_id',
+    })
+    return records
+  },
+
+  async getById(id: string): Promise<Land> {
+    return await pb.collection('lands').getOne<Land>(id, {
+      expand: 'stage_id',
+    })
+  },
+
+  async checkDuplicate(
+    code: string,
+    name: string,
+    registry: string,
+    excludeId?: string,
+  ): Promise<{ isDuplicate: boolean; reason?: string }> {
+    try {
+      const lands = await pb.collection('lands').getFullList<Land>({
+        fields: 'id,code,name,registry_numbers',
+      })
+      for (const item of lands) {
+        if (excludeId && item.id === excludeId) continue
+        if (item.code && item.code.trim().toLowerCase() === code.trim().toLowerCase()) {
+          return {
+            isDuplicate: true,
+            reason: `Já existe um terreno com o código único "${item.code}".`,
+          }
+        }
+        if (item.name && item.name.trim().toLowerCase() === name.trim().toLowerCase()) {
+          return {
+            isDuplicate: true,
+            reason: `Já existe um terreno com a identificação "${item.name}".`,
+          }
+        }
+        if (registry && item.registry_numbers) {
+          const incomingRegs = registry
+            .split(/[,;\s]+/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+          const currentRegs = item.registry_numbers
+            .split(/[,;\s]+/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+          const overlap = incomingRegs.filter((r) => currentRegs.includes(r))
+          if (overlap.length > 0) {
+            return {
+              isDuplicate: true,
+              reason: `A matrícula "${overlap[0]}" já está cadastrada no terreno "${item.name}" (${item.code}).`,
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Erro ao checar duplicidade:', e)
+    }
+    return { isDuplicate: false }
+  },
+
+  async create(data: Partial<Land>, userName = 'Usuário'): Promise<Land> {
+    const created = await pb.collection('lands').create<Land>(data)
+
+    // Registrar no histórico
+    try {
+      await pb.collection('land_history').create({
+        land_id: created.id,
+        action_type: 'creation',
+        description: `Cadastro inicial do terreno "${created.name}" (${created.code})`,
+        user_name: userName,
+      })
+    } catch (err) {
+      console.error('Falha ao gravar histórico de criação:', err)
+    }
+
+    return created
+  },
+
+  async update(
+    id: string,
+    data: Partial<Land>,
+    userName = 'Usuário',
+    actionDescription?: string,
+  ): Promise<Land> {
+    const old = await pb.collection('lands').getOne<Land>(id)
+    const updated = await pb.collection('lands').update<Land>(id, data)
+
+    // Detectar mudança de etapa
+    if (data.stage_id && old.stage_id !== data.stage_id) {
+      try {
+        const oldStage = old.stage_id
+          ? await pb
+              .collection('stages')
+              .getOne<Stage>(old.stage_id)
+              .catch(() => null)
+          : null
+        const newStage = await pb
+          .collection('stages')
+          .getOne<Stage>(data.stage_id)
+          .catch(() => null)
+        await pb.collection('land_history').create({
+          land_id: id,
+          action_type: 'stage_change',
+          description: `Mudança de etapa para "${newStage?.name || 'Nova Etapa'}"`,
+          previous_stage: oldStage?.name || 'Sem etapa',
+          new_stage: newStage?.name || '',
+          user_name: userName,
+        })
+      } catch (err) {
+        console.error('Falha ao gravar histórico de mudança de etapa:', err)
+      }
+    } else if (actionDescription) {
+      try {
+        await pb.collection('land_history').create({
+          land_id: id,
+          action_type: 'update',
+          description: actionDescription,
+          user_name: userName,
+        })
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+
+    return updated
+  },
+
+  async archive(id: string, userName = 'Usuário', archive = true): Promise<Land> {
+    const updated = await pb.collection('lands').update<Land>(id, { is_archived: archive })
+    try {
+      await pb.collection('land_history').create({
+        land_id: id,
+        action_type: archive ? 'archive' : 'unarchive',
+        description: archive ? 'Terreno arquivado' : 'Terreno desarquivado',
+        user_name: userName,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+    return updated
+  },
+
+  async delete(id: string): Promise<boolean> {
+    return await pb.collection('lands').delete(id)
+  },
+
+  async generateNextCode(): Promise<string> {
+    try {
+      const records = await pb.collection('lands').getFullList<Land>({
+        fields: 'code',
+        sort: '-created',
+      })
+      let maxNum = 0
+      for (const r of records) {
+        const m = r.code?.match(/TRN-(\d+)/i)
+        if (m) {
+          const num = parseInt(m[1], 10)
+          if (num > maxNum) maxNum = num
+        }
+      }
+      return `TRN-${String(maxNum + 1).padStart(4, '0')}`
+    } catch {
+      return `TRN-0001`
+    }
+  },
+}
+
+export const documentsService = {
+  async listByLand(landId: string): Promise<LandDocument[]> {
+    return await pb.collection('land_documents').getFullList<LandDocument>({
+      filter: `land_id = "${landId}"`,
+      sort: '-created',
+    })
+  },
+
+  async create(formData: FormData, userName = 'Usuário', landName = ''): Promise<LandDocument> {
+    const rec = await pb.collection('land_documents').create<LandDocument>(formData)
+    try {
+      await pb.collection('land_history').create({
+        land_id: rec.land_id,
+        action_type: 'document_add',
+        description: `Novo documento anexado: "${rec.title}" (${rec.category})`,
+        user_name: userName,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+    return rec
+  },
+
+  async update(id: string, data: Partial<LandDocument>): Promise<LandDocument> {
+    return await pb.collection('land_documents').update<LandDocument>(id, data)
+  },
+
+  async delete(
+    id: string,
+    landId: string,
+    docTitle: string,
+    userName = 'Usuário',
+  ): Promise<boolean> {
+    const res = await pb.collection('land_documents').delete(id)
+    try {
+      await pb.collection('land_history').create({
+        land_id: landId,
+        action_type: 'document_delete',
+        description: `Documento removido: "${docTitle}"`,
+        user_name: userName,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+    return res
+  },
+
+  getFileUrl(doc: LandDocument): string {
+    if (!doc.file) return ''
+    return pb.files.getURL(doc as any, doc.file)
+  },
+}
+
+export const historyService = {
+  async listByLand(landId: string): Promise<LandHistory[]> {
+    return await pb.collection('land_history').getFullList<LandHistory>({
+      filter: `land_id = "${landId}"`,
+      sort: '-created',
+    })
+  },
+
+  async addNote(landId: string, note: string, userName = 'Usuário'): Promise<LandHistory> {
+    return await pb.collection('land_history').create<LandHistory>({
+      land_id: landId,
+      action_type: 'note',
+      description: note,
+      user_name: userName,
+    })
+  },
+}
+
+export const proposalsService = {
+  async listByLand(landId: string): Promise<LandProposal[]> {
+    return await pb.collection('land_proposals').getFullList<LandProposal>({
+      filter: `land_id = "${landId}"`,
+      sort: '-created',
+    })
+  },
+
+  async create(data: Partial<LandProposal>, userName = 'Usuário'): Promise<LandProposal> {
+    const rec = await pb.collection('land_proposals').create<LandProposal>(data)
+    try {
+      await pb.collection('land_history').create({
+        land_id: rec.land_id,
+        action_type: 'proposal',
+        description: `Nova ${rec.proposal_type || 'Proposta'} cadastrada: ${rec.proponent_name} no valor de R$ ${rec.amount.toLocaleString('pt-BR')}`,
+        user_name: userName,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+    return rec
+  },
+
+  async update(id: string, data: Partial<LandProposal>): Promise<LandProposal> {
+    return await pb.collection('land_proposals').update<LandProposal>(id, data)
+  },
+
+  async delete(id: string): Promise<boolean> {
+    return await pb.collection('land_proposals').delete(id)
+  },
+}
+
+export const tasksService = {
+  async list(filter = '', sort = 'due_date'): Promise<LandTask[]> {
+    return await pb.collection('land_tasks').getFullList<LandTask>({
+      filter,
+      sort,
+    })
+  },
+
+  async create(data: Partial<LandTask>): Promise<LandTask> {
+    return await pb.collection('land_tasks').create<LandTask>(data)
+  },
+
+  async update(id: string, data: Partial<LandTask>): Promise<LandTask> {
+    return await pb.collection('land_tasks').update<LandTask>(id, data)
+  },
+
+  async toggleComplete(id: string, isCompleted: boolean): Promise<LandTask> {
+    return await pb.collection('land_tasks').update<LandTask>(id, { is_completed: isCompleted })
+  },
+
+  async delete(id: string): Promise<boolean> {
+    return await pb.collection('land_tasks').delete(id)
+  },
+}
+
+export const settingsService = {
+  async getProductOptions(): Promise<ProductOptionsSetting> {
+    try {
+      const rec = await pb.collection('settings_crm').getFirstListItem('key = "product_options"')
+      return safeJsonParse<ProductOptionsSetting>(rec.data, {
+        categories: [
+          'Residencial',
+          'Condomínio',
+          'Loteamento',
+          'Vertical',
+          'Minha Casa Minha Vida',
+          'Comercial',
+          'Misto',
+          'Outros',
+        ],
+        tiers: ['Econômica', 'Média', 'Média-Alta', 'Alto Padrão'],
+      })
+    } catch {
+      return {
+        categories: [
+          'Residencial',
+          'Condomínio',
+          'Loteamento',
+          'Vertical',
+          'Minha Casa Minha Vida',
+          'Comercial',
+          'Misto',
+          'Outros',
+        ],
+        tiers: ['Econômica', 'Média', 'Média-Alta', 'Alto Padrão'],
+      }
+    }
+  },
+
+  async saveProductOptions(options: ProductOptionsSetting): Promise<void> {
+    try {
+      const rec = await pb.collection('settings_crm').getFirstListItem('key = "product_options"')
+      await pb.collection('settings_crm').update(rec.id, {
+        data: JSON.stringify(options),
+      })
+    } catch {
+      await pb.collection('settings_crm').create({
+        key: 'product_options',
+        description: 'Categorias de produtos e faixas de padrão para terrenos',
+        data: JSON.stringify(options),
+      })
+    }
+  },
+}

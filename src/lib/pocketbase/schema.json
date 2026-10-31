@@ -1,0 +1,899 @@
+{
+  "generatedAt": "2026-10-31T05:36:11.128Z",
+  "collections": [
+    {
+      "name": "users",
+      "type": "auth",
+      "apiRules": {
+        "list": "id = @request.auth.id",
+        "view": "id = @request.auth.id",
+        "create": "",
+        "update": "id = @request.auth.id",
+        "delete": "id = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "avatar",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "role",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["admin", "gestor", "colaborador", "consulta"]
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX `idx_tokenKey__pb_users_auth_` ON `users` (`tokenKey`)",
+        "CREATE UNIQUE INDEX `idx_email__pb_users_auth_` ON `users` (`email`) WHERE `email` != ''"
+      ]
+    },
+    {
+      "name": "stages",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "color",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "is_active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_stages_order ON stages (order)"]
+    },
+    {
+      "name": "lands",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "address_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "complement",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "neighborhood",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "city",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "zip_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maps_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registry_numbers",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tax_id_iptu",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "internal_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "stage_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "stages"
+        },
+        {
+          "name": "is_archived",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsible_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "responsible_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_area",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "usable_area",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lots_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terrain_shape",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "topography",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "documentation_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_features",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sqm_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "regional_sqm_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "regional_price_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price_research_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reference_price",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_estimated_price",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "financial_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "owners_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "main_owner_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "partners_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "has_partner",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "main_partner_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zoning",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "urban_parameters",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "utilization_coefficient",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "occupancy_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "permeability_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_height",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "setbacks",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "estimated_building_potential",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "environmental_restrictions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "urban_restrictions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "needs_public_consultation",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zoning_consultation_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zoning_consultation_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zoning_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "technical_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_categories",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_tiers",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "product_faixa_display",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "general_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "next_action",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "return_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "next_action_responsible",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pending_issues",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "has_pending_documents",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_lands_code ON lands (code)",
+        "CREATE INDEX idx_lands_stage ON lands (stage_id)",
+        "CREATE INDEX idx_lands_city ON lands (city)",
+        "CREATE INDEX idx_lands_created ON lands (created DESC)"
+      ]
+    },
+    {
+      "name": "land_documents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_pending",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "uploaded_by_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "uploaded_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_land_docs_land ON land_documents (land_id)"]
+    },
+    {
+      "name": "land_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "action_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "previous_stage",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "new_stage",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "details_json",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_land_history_land_created ON land_history (land_id, created DESC)"
+      ]
+    },
+    {
+      "name": "land_proposals",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "proponent_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "proposal_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "date",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "terms_and_conditions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_land_proposals_land ON land_proposals (land_id, created DESC)"]
+    },
+    {
+      "name": "land_tasks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "land_code_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_time",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "task_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_completed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assigned_to_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_land_tasks_due ON land_tasks (due_date)",
+        "CREATE INDEX idx_land_tasks_land ON land_tasks (land_id)"
+      ]
+    },
+    {
+      "name": "settings_crm",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_settings_key ON settings_crm (key)"]
+    }
+  ]
+}

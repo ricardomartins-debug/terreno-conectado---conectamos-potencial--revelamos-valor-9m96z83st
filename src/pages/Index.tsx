@@ -9,8 +9,10 @@ import { DashboardView } from '@/components/views/DashboardView'
 import { TableView } from '@/components/views/TableView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { OwnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
+import { EmailHistoryView } from '@/components/views/EmailHistoryView'
 import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
+import { SendLandEmailModal } from '@/components/lands/SendLandEmailModal'
 import {
   stagesService,
   landsService,
@@ -59,6 +61,15 @@ export default function Index() {
   // Ficha Detalhada (Painel Lateral Amplo)
   const [selectedLandForDetails, setSelectedLandForDetails] = useState<Land | null>(null)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+
+  // Modal Corporativo de Envio de E-mail
+  const [isSendEmailModalOpen, setIsSendEmailModalOpen] = useState(false)
+  const [emailTargetLand, setEmailTargetLand] = useState<Land | null>(null)
+
+  const handleOpenSendEmail = (land: Land) => {
+    setEmailTargetLand(land)
+    setIsSendEmailModalOpen(true)
+  }
 
   // Carregar dados centrais
   const loadInitialData = useCallback(async () => {
@@ -195,6 +206,7 @@ export default function Index() {
               onRefresh={loadInitialData}
               onLandClick={handleSelectLand}
               onOpenNewLandModal={handleOpenNewLand}
+              onSendEmail={handleOpenSendEmail}
             />
           )}
 
@@ -251,6 +263,17 @@ export default function Index() {
             />
           )}
 
+          {currentTab === 'email_history' && !isPartner && (
+            <EmailHistoryView
+              onSelectLand={(landId) => {
+                const target = lands.find((l) => l.id === landId)
+                if (target) {
+                  handleSelectLand(target)
+                }
+              }}
+            />
+          )}
+
           {currentTab === 'settings' && (
             <SettingsView
               stages={stages}
@@ -295,7 +318,22 @@ export default function Index() {
         }}
         onRefreshBoard={loadInitialData}
         stages={stages}
+        onSendEmail={handleOpenSendEmail}
+        onNavigateToSettings={() => setCurrentTab('settings')}
       />
+
+      {/* Modal de Envio de E-mail da Apresentação */}
+      {emailTargetLand && (
+        <SendLandEmailModal
+          land={emailTargetLand}
+          open={isSendEmailModalOpen}
+          onOpenChange={setIsSendEmailModalOpen}
+          onSuccess={() => {
+            loadInitialData()
+          }}
+          onNavigateToSettings={() => setCurrentTab('settings')}
+        />
+      )}
     </div>
   )
 }

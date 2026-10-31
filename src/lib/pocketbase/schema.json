@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T06:25:00.420Z",
+  "generatedAt": "2026-10-31T06:56:49.280Z",
   "collections": [
     {
       "name": "users",
@@ -1022,6 +1022,155 @@
       "indexes": [
         "CREATE INDEX idx_partners_name ON partners (name)",
         "CREATE INDEX idx_partners_user ON partners (user_id)"
+      ]
+    },
+    {
+      "name": "email_sends",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "view": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'gestor')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'gestor')",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "land_code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "land_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "recipients",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "cc",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bcc",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recipient_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "message_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sent_by_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "sent_by_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "sent_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attached_docs",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments_size_bytes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["enviado", "falha", "pendente"]
+        },
+        {
+          "name": "provider_message_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_email_sends_land ON email_sends (land_id, created DESC)",
+        "CREATE INDEX idx_email_sends_status ON email_sends (status)",
+        "CREATE INDEX idx_email_sends_created ON email_sends (created DESC)"
       ]
     }
   ]

@@ -15,8 +15,13 @@ import {
   Save,
   Loader2,
   Check,
+  Mail,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -35,7 +40,7 @@ export function SettingsView({
   onRefreshStages,
   onRefreshOptions,
 }: SettingsViewProps) {
-  const { role, canEdit } = useAuth()
+  const { user, role, canEdit } = useAuth()
   const { toast } = useToast()
 
   // Estados das Etapas
@@ -50,6 +55,64 @@ export function SettingsView({
   const [newCategory, setNewCategory] = useState('')
   const [newTier, setNewTier] = useState('')
   const [savingProducts, setSavingProducts] = useState(false)
+
+  // Configurações Corporativas de E-mail
+  const [emailSenderName, setEmailSenderName] = useState(() => {
+    try {
+      const saved = localStorage.getItem('soma_email_settings')
+      if (saved) return JSON.parse(saved).senderName || ''
+    } catch {
+      /* ignore */
+    }
+    return user?.name || 'Soma Imóveis'
+  })
+
+  const [emailDefaultSignature, setEmailDefaultSignature] = useState(() => {
+    try {
+      const saved = localStorage.getItem('soma_email_settings')
+      if (saved) return JSON.parse(saved).defaultSignature || ''
+    } catch {
+      /* ignore */
+    }
+    return `${user?.name || 'Ricardo Martins'}\nSoma Imóveis | Gestão de Terrenos\ncontato@somaimoveis.com.br`
+  })
+
+  const [emailMaxAttachmentsMb, setEmailMaxAttachmentsMb] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('soma_email_settings')
+      if (saved) return Number(JSON.parse(saved).maxAttachmentsMb) || 25
+    } catch {
+      /* ignore */
+    }
+    return 25
+  })
+
+  const [savingEmailSettings, setSavingEmailSettings] = useState(false)
+
+  const handleSaveEmailSettings = () => {
+    setSavingEmailSettings(true)
+    try {
+      localStorage.setItem(
+        'soma_email_settings',
+        JSON.stringify({
+          senderName: emailSenderName,
+          defaultSignature: emailDefaultSignature,
+          maxAttachmentsMb: emailMaxAttachmentsMb,
+        }),
+      )
+      toast({
+        title: 'Configurações de e-mail salvas',
+        description: 'Assinatura padrão, remetente e limite de anexos atualizados com sucesso.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao salvar configurações',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingEmailSettings(false)
+    }
+  }
 
   // Atualizar lista se prop mudar
   React.useEffect(() => {
@@ -403,6 +466,123 @@ export function SettingsView({
                   <Save className="w-3.5 h-3.5" /> Salvar Categorias e Faixas
                 </>
               )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* SEÇÃO 2.5: CONFIGURAÇÕES DE E-MAIL (GMAIL POR USUÁRIO & POLÍTICAS) */}
+      <Card className="border-slate-200 shadow-2xs bg-white">
+        <CardHeader className="p-4 sm:p-5 pb-3">
+          <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <Mail className="w-4 h-4 text-blue-600" />
+            Configurações de E-mail (Gmail & Apresentação de Terrenos)
+          </CardTitle>
+          <CardDescription className="text-xs text-slate-500">
+            Conexão pessoal do Gmail por usuário, assinatura corporativa padrão e limite de tamanho
+            de anexos.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5 pt-0 space-y-5">
+          {/* Conexão com Gmail */}
+          <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-blue-950 block">
+                  Conexão de E-mail do Usuário Logado
+                </span>
+                <p className="text-xs text-blue-800/80 mt-0.5 max-w-lg">
+                  O CRM utiliza o modo <strong>Gmail por Usuário</strong>: cada Administrador ou
+                  Gestor conecta sua própria conta Gmail e os e-mails de apresentação saem
+                  diretamente pelo seu endereço corporativo.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <ConnectorButton toolkit="gmail" name="Gmail" />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-blue-200/60 flex items-center gap-2 text-[11px] text-blue-900">
+              <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span>
+                Usuário atual: <strong>{user?.name}</strong> ({user?.email}) • Perfil:{' '}
+                <strong className="uppercase">{user?.role}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Permissão de envio por perfil */}
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1 text-amber-900">
+            <p className="font-semibold flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+              Política de Permissão de Disparo
+            </p>
+            <p className="text-amber-800 text-[11px]">
+              Apenas usuários com perfil <strong>Administrador</strong> e <strong>Gestor</strong>{' '}
+              têm autorização para disparar apresentações de terrenos por e-mail. Usuários
+              Colaboradores, Consultas e Parceiros possuem bloqueio no frontend e validação
+              restritiva em tempo de execução no backend.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label className="text-xs font-semibold text-slate-700 block mb-1">
+                Nome de Exibição do Remetente
+              </Label>
+              <Input
+                placeholder="Ex: Ricardo Martins | Soma Imóveis"
+                value={emailSenderName}
+                onChange={(e) => setEmailSenderName(e.target.value)}
+                className="h-8 text-xs bg-slate-50 border-slate-200"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Identificação do remetente exibida nos e-mails gerados.
+              </p>
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold text-slate-700 block mb-1">
+                Limite Máximo de Anexos (MB)
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                max={25}
+                value={emailMaxAttachmentsMb}
+                onChange={(e) => setEmailMaxAttachmentsMb(Number(e.target.value) || 25)}
+                className="h-8 text-xs bg-slate-50 border-slate-200"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Padrão recomendado: <strong>25 MB</strong> (limite prático suportado pelo Gmail).
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <Label className="text-xs font-semibold text-slate-700 block mb-1">
+                Assinatura Padrão de E-mail
+              </Label>
+              <Textarea
+                rows={3}
+                placeholder="Nome, cargo e contatos institucionais..."
+                value={emailDefaultSignature}
+                onChange={(e) => setEmailDefaultSignature(e.target.value)}
+                className="text-xs bg-slate-50 border-slate-200"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Inserida automaticamente no rodapé das apresentações de terrenos enviadas aos
+                clientes.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex justify-end">
+            <Button
+              onClick={handleSaveEmailSettings}
+              disabled={savingEmailSettings}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
+            >
+              <Save className="w-3.5 h-3.5" /> Salvar Configurações de E-mail
             </Button>
           </div>
         </CardContent>

@@ -8,6 +8,7 @@ import {
   Handshake,
   CalendarCheck2,
   FileSpreadsheet,
+  Mail,
   Settings,
   PlusCircle,
   LogOut,
@@ -22,11 +23,14 @@ import { Badge } from '@/components/ui/badge'
 export type NavTab =
   | 'kanban'
   | 'all_lands'
+  | 'table'
   | 'dashboard'
   | 'owners'
   | 'partners'
   | 'tasks'
   | 'reports'
+  | 'email_history'
+  | 'partners_portal'
   | 'settings'
 
 interface AppSidebarProps {
@@ -92,6 +96,12 @@ export function AppSidebar({
       id: 'reports' as NavTab,
       label: 'Relatórios',
       icon: FileSpreadsheet,
+      hideForPartner: true,
+    },
+    {
+      id: 'email_history' as NavTab,
+      label: 'Histórico de E-mails',
+      icon: Mail,
       hideForPartner: true,
     },
     {

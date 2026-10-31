@@ -104,6 +104,444 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
   return e.json(400, { message: 'Ação desconhecida' })
 })
 
+// 1.1 Endpoint corporativo para envio da Apresentação de Terreno via Gmail do usuário conectado
+routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
+  const auth = e.auth
+  if (!auth) {
+    return e.json(401, { message: 'Não autorizado: faça login para continuar.' })
+  }
+
+  const role = auth.getString('role')
+  if (role !== 'admin' && role !== 'gestor') {
+    return e.json(403, {
+      message:
+        'Acesso negado: apenas Administradores e Gestores têm permissão para enviar e-mails de terrenos.',
+    })
+  }
+
+  const body = e.requestInfo().body || {}
+  const landId = body.landId
+  const rawRecipients = body.recipients || []
+  const rawCc = body.cc || []
+  const rawBcc = body.bcc || []
+  const recipientName = (body.recipientName || '').trim()
+  const customSubject = (body.subject || '').trim()
+  const complementaryMessage = (body.complementaryMessage || '').trim()
+  const selectedDocIds = Array.isArray(body.selectedDocIds) ? body.selectedDocIds : []
+  const customSignature = (body.customSignature || '').trim()
+
+  if (!landId) {
+    return e.json(400, { message: 'ID do terreno é obrigatório.' })
+  }
+
+  // Sanitizar e validar destinatários
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  const sanitizeList = (list) => {
+    if (!Array.isArray(list)) return []
+    return list
+      .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
+      .filter((em) => em && emailRegex.test(em))
+  }
+
+  const recipients = sanitizeList(rawRecipients)
+  const cc = sanitizeList(rawCc)
+  const bcc = sanitizeList(rawBcc)
+
+  if (recipients.length === 0) {
+    return e.json(400, { message: 'Pelo menos um e-mail de destinatário válido é obrigatório.' })
+  }
+
+  // Carregar dados atualizados do terreno
+  let land
+  try {
+    land = e.app.findRecordById('lands', landId)
+  } catch (_) {
+    return e.json(404, { message: 'Terreno não encontrado.' })
+  }
+
+  const landCode = land.getString('code') || 'TRN'
+  const landName = land.getString('name') || 'Terreno'
+  const landCity = land.getString('city') || ''
+  const landState = land.getString('state') || ''
+  const landAddress = land.getString('address') || ''
+  const landAddressNum = land.getString('address_number') || ''
+  const landNeighborhood = land.getString('neighborhood') || ''
+  const totalArea = land.getFloat('total_area')
+  const totalPrice = land.getFloat('total_price')
+  const sqmPrice = land.getFloat('sqm_price')
+  const productFaixa = land.getString('product_faixa_display') || ''
+
+  // Formatação pt-BR
+  const formatMoney = (val) => {
+    if (!val || val <= 0) return 'Não informado'
+    const parts = val.toFixed(2).split('.')
+    const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+    return 'R$ ' + intPart + ',' + parts[1]
+  }
+
+  const formatM2 = (val) => {
+    if (!val || val <= 0) return 'Não informado'
+    const parts = val.toFixed(2).split('.')
+    const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+    return intPart + (parts[1] !== '00' ? ',' + parts[1] : '') + ' m²'
+  }
+
+  // Buscar documentos anexados selecionados
+  const attachedDocsMetadata = []
+  const allAttachmentUrls = []
+  const backendUrl =
+    $os.getenv('VITE_POCKETBASE_URL') ||
+    'https://soma-imoveis-gestao-de-terrenos-cb91e.shrd01.internal.goskip.dev'
+
+  if (selectedDocIds.length > 0) {
+    for (let i = 0; i < selectedDocIds.length; i++) {
+      const docId = selectedDocIds[i]
+      try {
+        const docRecord = e.app.findRecordById('land_documents', docId)
+        if (docRecord.getString('land_id') === landId) {
+          const fileName = docRecord.getString('file')
+          if (fileName) {
+            const fileUrl =
+              backendUrl.replace(/\/$/, '') +
+              '/api/files/land_documents/' +
+              docRecord.id +
+              '/' +
+              encodeURIComponent(fileName)
+            allAttachmentUrls.push(fileUrl)
+            attachedDocsMetadata.push({
+              id: docRecord.id,
+              title: docRecord.getString('title') || fileName,
+              category: docRecord.getString('category') || 'Documento',
+              fileName: fileName,
+              url: fileUrl,
+            })
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Assunto padrão ou customizado
+  const defaultSubject =
+    'Soma Imóveis | Apresentação de Terreno – ' +
+    landName +
+    (landCity && landState ? ' – ' + landCity + '/' + landState : '')
+  const subject = customSubject || defaultSubject
+
+  // Montar itens de resumo (Apenas campos com valor efetivo, nunca inventar nem zero)
+  const summaryRows = []
+  summaryRows.push({ label: 'Identificação', value: landName + ' (' + landCode + ')' })
+
+  let fullAddress = ''
+  if (landAddress) fullAddress += landAddress
+  if (landAddressNum) fullAddress += (fullAddress ? ', ' : '') + landAddressNum
+  if (landNeighborhood) fullAddress += (fullAddress ? ' – ' : '') + landNeighborhood
+  if (fullAddress) {
+    summaryRows.push({ label: 'Endereço', value: fullAddress })
+  }
+
+  if (landCity || landState) {
+    summaryRows.push({
+      label: 'Cidade / Estado',
+      value: (landCity || '') + (landCity && landState ? '/' : '') + (landState || ''),
+    })
+  }
+
+  if (totalArea && totalArea > 0) {
+    summaryRows.push({ label: 'Metragem Total', value: formatM2(totalArea) })
+  } else {
+    summaryRows.push({ label: 'Metragem Total', value: 'Não informado' })
+  }
+
+  if (totalPrice && totalPrice > 0) {
+    summaryRows.push({ label: 'Valor Total Pretendido', value: formatMoney(totalPrice) })
+  } else {
+    summaryRows.push({ label: 'Valor Total Pretendido', value: 'Não informado' })
+  }
+
+  if (sqmPrice && sqmPrice > 0) {
+    summaryRows.push({ label: 'Valor do m²', value: formatMoney(sqmPrice) + '/m²' })
+  }
+
+  if (productFaixa) {
+    summaryRows.push({ label: 'Tipo de Produto / Faixa', value: productFaixa })
+  }
+
+  // Assinatura
+  const senderName = auth.getString('name') || 'Soma Imóveis'
+  const senderEmail = auth.getString('email') || ''
+  const defaultSignature = senderName + '<br><strong>Soma Imóveis | Gestão de Terrenos</strong>'
+  const signatureHtml = customSignature ? customSignature.replace(/\n/g, '<br>') : defaultSignature
+
+  // Gerar HTML Corporativo Soma Imóveis
+  let html = ''
+  html += '<!DOCTYPE html>'
+  html += '<html lang="pt-BR">'
+  html += '<head>'
+  html += '<meta charset="UTF-8">'
+  html += '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+  html += '<title>' + subject + '</title>'
+  html += '</head>'
+  html +=
+    '<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.5;">'
+  html +=
+    '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; padding: 24px 12px;">'
+  html += '<tr><td align="center">'
+  html +=
+    '<table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0;">'
+
+  // Header Azul
+  html += '<tr><td style="background-color: #1e40af; padding: 24px 32px; text-align: left;">'
+  html += '<table width="100%" cellpadding="0" cellspacing="0" border="0">'
+  html += '<tr>'
+  html += '<td>'
+  html +=
+    '<span style="color: #bfdbfe; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Soma Imóveis • Gestão Estratégica de Terrenos</span>'
+  html +=
+    '<h1 style="color: #ffffff; font-size: 22px; font-weight: 700; margin: 4px 0 0 0; line-height: 1.2;">Apresentação de Terreno</h1>'
+  html += '</td>'
+  html += '</tr>'
+  html += '</table>'
+  html += '</td></tr>'
+
+  // Conteúdo Principal
+  html += '<tr><td style="padding: 28px 32px;">'
+
+  // Saudação
+  if (recipientName) {
+    html +=
+      '<p style="font-size: 15px; color: #334155; margin: 0 0 16px 0;">Olá, <strong>' +
+      recipientName +
+      '</strong>,</p>'
+  } else {
+    html += '<p style="font-size: 15px; color: #334155; margin: 0 0 16px 0;">Olá,</p>'
+  }
+
+  html +=
+    '<p style="font-size: 14px; color: #475569; margin: 0 0 20px 0;">Apresentamos a seguir o resumo executivo e os dados consolidados do terreno <strong>' +
+    landName +
+    '</strong> sob gestão da Soma Imóveis.</p>'
+
+  // Mensagem complementar opcional
+  if (complementaryMessage) {
+    html +=
+      '<div style="background-color: #f1f5f9; border-left: 4px solid #3b82f6; padding: 14px 18px; border-radius: 6px; margin: 0 0 24px 0;">'
+    html +=
+      '<span style="display: block; font-size: 11px; font-weight: 700; color: #1e40af; text-transform: uppercase; margin-bottom: 4px;">Mensagem de Acompanhamento</span>'
+    html +=
+      '<p style="font-size: 13px; color: #334155; margin: 0; white-space: pre-wrap;">' +
+      complementaryMessage.replace(/\n/g, '<br>') +
+      '</p>'
+    html += '</div>'
+  }
+
+  // Tabela de Resumo Técnico
+  html +=
+    '<div style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 24px;">'
+  html +=
+    '<div style="background-color: #f8fafc; padding: 10px 16px; border-bottom: 1px solid #e2e8f0;">'
+  html +=
+    '<strong style="font-size: 12px; color: #1e40af; text-transform: uppercase; letter-spacing: 0.5px;">Resumo Executivo do Terreno</strong>'
+  html += '</div>'
+  html += '<table width="100%" cellpadding="8" cellspacing="0" border="0" style="font-size: 13px;">'
+
+  for (let s = 0; s < summaryRows.length; s++) {
+    const row = summaryRows[s]
+    const bg = s % 2 === 0 ? '#ffffff' : '#f8fafc'
+    html += '<tr style="background-color: ' + bg + ';">'
+    html +=
+      '<td width="38%" style="padding: 10px 16px; color: #64748b; font-weight: 600; border-bottom: 1px solid #f1f5f9;">' +
+      row.label +
+      '</td>'
+    html +=
+      '<td width="62%" style="padding: 10px 16px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #f1f5f9;">' +
+      row.value +
+      '</td>'
+    html += '</tr>'
+  }
+
+  html += '</table>'
+  html += '</div>'
+
+  // Relação de Documentos Anexados
+  if (attachedDocsMetadata.length > 0) {
+    html +=
+      '<div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 24px;">'
+    html +=
+      '<strong style="font-size: 12px; color: #1e40af; display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Documentos Anexados a esta Apresentação</strong>'
+    html += '<ul style="margin: 0; padding-left: 20px; color: #1e3a8a; font-size: 13px;">'
+    for (let d = 0; d < attachedDocsMetadata.length; d++) {
+      const doc = attachedDocsMetadata[d]
+      html +=
+        '<li style="margin-bottom: 4px;"><strong>' +
+        doc.title +
+        '</strong> <span style="color: #60a5fa;">(' +
+        doc.category +
+        ')</span></li>'
+    }
+    html += '</ul>'
+    html += '</div>'
+  }
+
+  // Assinatura
+  html +=
+    '<div style="border-top: 1px solid #e2e8f0; padding-top: 20px; font-size: 13px; color: #475569;">'
+  html += '<p style="margin: 0 0 4px 0; color: #64748b;">Atenciosamente,</p>'
+  html += '<div>' + signatureHtml + '</div>'
+  html += '</div>'
+
+  html += '</td></tr>'
+
+  // Footer Corporativo
+  html +=
+    '<tr><td style="background-color: #f8fafc; padding: 18px 32px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #94a3b8;">'
+  html += '<p style="margin: 0;">Soma Imóveis | Inteligência Imobiliária & Gestão de Terrenos</p>'
+  html +=
+    '<p style="margin: 4px 0 0 0;">Este e-mail corporativo foi gerado e enviado diretamente pela plataforma interna de CRM.</p>'
+  html += '</td></tr>'
+
+  html += '</table>'
+  html += '</td></tr>'
+  html += '</table>'
+  html += '</body>'
+  html += '</html>'
+
+  // Preparar chamada ao Connector do Gmail ($connectors.execute como o usuário logado)
+  const primaryRecipient = recipients[0]
+  const extraRecipients = recipients.slice(1)
+
+  const toolArgs = {
+    recipient_email: primaryRecipient,
+    subject: subject,
+    body: html,
+    is_html: true,
+  }
+
+  if (extraRecipients.length > 0) {
+    toolArgs.extra_recipients = extraRecipients
+  }
+  if (cc.length > 0) {
+    toolArgs.cc = cc
+  }
+  if (bcc.length > 0) {
+    toolArgs.bcc = bcc
+  }
+
+  if (allAttachmentUrls.length > 0) {
+    if (allAttachmentUrls.length === 1) {
+      toolArgs.attachment = allAttachmentUrls[0]
+    } else {
+      toolArgs.attachment = allAttachmentUrls
+    }
+  }
+
+  let connectorResult = null
+  let sendStatus = 'enviado'
+  let providerMessageId = ''
+  let sendErrorMessage = ''
+
+  try {
+    connectorResult = $connectors.execute(auth, 'GMAIL_SEND_EMAIL', toolArgs)
+
+    if (!connectorResult.successful) {
+      sendStatus = 'falha'
+      sendErrorMessage = connectorResult.error || 'Falha retornada pelo Gmail'
+    } else {
+      const resData = connectorResult.data || {}
+      providerMessageId =
+        resData.id ||
+        resData.messageId ||
+        (resData.data ? resData.data.id || resData.data.messageId : '') ||
+        ''
+    }
+  } catch (err) {
+    sendStatus = 'falha'
+    sendErrorMessage = err.message || String(err)
+  }
+
+  // Registrar histórico na coleção email_sends
+  let emailSendRecord = null
+  try {
+    const emailSendsCol = e.app.findCollectionByNameOrId('email_sends')
+    emailSendRecord = new Record(emailSendsCol)
+    emailSendRecord.set('land_id', landId)
+    emailSendRecord.set('land_code', landCode)
+    emailSendRecord.set('land_name', landName)
+    emailSendRecord.set('recipients', JSON.stringify(recipients))
+    emailSendRecord.set('cc', JSON.stringify(cc))
+    emailSendRecord.set('bcc', JSON.stringify(bcc))
+    emailSendRecord.set('recipient_name', recipientName)
+    emailSendRecord.set('subject', subject)
+    emailSendRecord.set('message_notes', complementaryMessage)
+    emailSendRecord.set('sent_by_id', auth.id)
+    emailSendRecord.set('sent_by_name', senderName)
+    emailSendRecord.set('sent_by_email', senderEmail)
+    emailSendRecord.set('attached_docs', JSON.stringify(attachedDocsMetadata))
+    emailSendRecord.set('attachments_count', attachedDocsMetadata.length)
+    emailSendRecord.set('attachments_size_bytes', 0)
+    emailSendRecord.set('status', sendStatus)
+    emailSendRecord.set('provider_message_id', providerMessageId)
+    emailSendRecord.set('error_message', sendErrorMessage)
+    emailSendRecord.set(
+      'metadata',
+      JSON.stringify({
+        connectorResult: connectorResult ? { successful: connectorResult.successful } : null,
+      }),
+    )
+    e.app.save(emailSendRecord)
+  } catch (saveErr) {
+    console.warn('Erro ao salvar registro de histórico de e-mail:', saveErr.message)
+  }
+
+  // Registrar também no histórico geral do terreno (land_history)
+  try {
+    const landHistCol = e.app.findCollectionByNameOrId('land_history')
+    const hist = new Record(landHistCol)
+    hist.set('land_id', landId)
+    hist.set('action_type', 'email_send')
+    const histDesc =
+      sendStatus === 'enviado'
+        ? 'Apresentação enviada por e-mail para ' +
+          recipients.join(', ') +
+          ' (' +
+          attachedDocsMetadata.length +
+          ' anexos)'
+        : 'Tentativa de envio de e-mail com falha para ' +
+          recipients.join(', ') +
+          ': ' +
+          sendErrorMessage
+    hist.set('description', histDesc)
+    hist.set('user_id', auth.id)
+    hist.set('user_name', senderName)
+    hist.set(
+      'details_json',
+      JSON.stringify({
+        subject: subject,
+        recipients: recipients,
+        status: sendStatus,
+        attachments_count: attachedDocsMetadata.length,
+        providerMessageId: providerMessageId,
+      }),
+    )
+    e.app.save(hist)
+  } catch (_) {}
+
+  if (sendStatus === 'falha') {
+    return e.json(400, {
+      success: false,
+      message: 'Não foi possível enviar o e-mail pelo Gmail: ' + sendErrorMessage,
+      error: sendErrorMessage,
+    })
+  }
+
+  return e.json(200, {
+    success: true,
+    message: 'E-mail enviado com sucesso via Gmail!',
+    providerMessageId: providerMessageId,
+    recordId: emailSendRecord ? emailSendRecord.id : null,
+  })
+})
+
 // 2. Interceptar listagem de terrenos para parceiros no nível do Request
 // Força o filtro da query a limitar estritamente aos IDs liberados
 onRecordsListRequest((e) => {

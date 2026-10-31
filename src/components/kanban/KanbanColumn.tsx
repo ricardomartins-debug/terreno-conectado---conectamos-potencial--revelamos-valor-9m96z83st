@@ -10,6 +10,7 @@ interface KanbanColumnProps {
   onLandClick: (land: Land) => void
   onAddLandInStage: (stageId: string) => void
   onDropLand: (landId: string, targetStageId: string) => void
+  onSendEmail?: (land: Land) => void
 }
 
 export function KanbanColumn({
@@ -18,6 +19,7 @@ export function KanbanColumn({
   onLandClick,
   onAddLandInStage,
   onDropLand,
+  onSendEmail,
 }: KanbanColumnProps) {
   const [isOver, setIsOver] = useState(false)
 
@@ -96,6 +98,7 @@ export function KanbanColumn({
             stage={stage}
             onClick={() => onLandClick(land)}
             onDragStart={handleDragStart}
+            onSendEmail={onSendEmail}
           />
         ))}
 

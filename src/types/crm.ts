@@ -221,3 +221,47 @@ export interface ProductOptionsSetting {
   categories: string[]
   tiers: string[]
 }
+
+export interface EmailSendRecord {
+  id: string
+  land_id: string
+  land_code: string
+  land_name: string
+  recipients: string[]
+  cc?: string[]
+  bcc?: string[]
+  recipient_name?: string
+  subject: string
+  message_notes?: string
+  sent_by_id?: string
+  sent_by_name: string
+  sent_by_email?: string
+  attached_docs?: Array<{
+    id: string
+    title: string
+    category: string
+    fileName: string
+    url?: string
+    sizeBytes?: number
+  }>
+  attachments_count?: number
+  attachments_size_bytes?: number
+  status: 'enviado' | 'falha' | 'pendente'
+  provider_message_id?: string
+  error_message?: string
+  created: string
+  updated: string
+}
+
+export interface SendLandEmailPayload {
+  landId: string
+  recipients: string[]
+  cc?: string[]
+  bcc?: string[]
+  recipientName?: string
+  subject?: string
+  complementaryMessage?: string
+  selectedDocIds: string[]
+  customSignature?: string
+  maxAttachmentsMb?: number
+}

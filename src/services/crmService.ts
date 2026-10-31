@@ -8,6 +8,8 @@ import type {
   LandTask,
   ProductOptionsSetting,
   PartnerRecord,
+  EmailSendRecord,
+  SendLandEmailPayload,
 } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
 
@@ -392,6 +394,98 @@ export const partnersService = {
       body: params,
     })
   },
+}
+
+export const emailSendsService = {
+  listByLand: async (landId: string): Promise<EmailSendRecord[]> => {
+    const records = await pb.collection('email_sends').getFullList<Record<string, unknown>>({
+      filter: `land_id = "${landId}"`,
+      sort: '-created',
+    })
+    return records.map(mapEmailSendRecord)
+  },
+
+  listAll: async (options?: {
+    filter?: string
+    sort?: string
+    page?: number
+    perPage?: number
+  }): Promise<{ items: EmailSendRecord[]; totalItems: number; totalPages: number }> => {
+    const page = options?.page || 1
+    const perPage = options?.perPage || 20
+    const res = await pb.collection('email_sends').getList<Record<string, unknown>>(page, perPage, {
+      filter: options?.filter || '',
+      sort: options?.sort || '-created',
+    })
+    return {
+      items: res.items.map(mapEmailSendRecord),
+      totalItems: res.totalItems,
+      totalPages: res.totalPages,
+    }
+  },
+
+  sendPresentation: async (
+    payload: SendLandEmailPayload,
+  ): Promise<{ success: boolean; message: string; providerMessageId?: string }> => {
+    const res = await pb.send('/backend/v1/emails/send-presentation', {
+      method: 'POST',
+      body: payload,
+    })
+    return res as { success: boolean; message: string; providerMessageId?: string }
+  },
+}
+
+function mapEmailSendRecord(r: Record<string, unknown>): EmailSendRecord {
+  const parseJsonArray = (val: unknown): string[] => {
+    if (Array.isArray(val)) return val as string[]
+    if (typeof val === 'string') {
+      try {
+        const parsed = JSON.parse(val)
+        if (Array.isArray(parsed)) return parsed as string[]
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+    return []
+  }
+
+  const parseAttachedDocs = (val: unknown) => {
+    if (Array.isArray(val)) return val
+    if (typeof val === 'string') {
+      try {
+        const parsed = JSON.parse(val)
+        if (Array.isArray(parsed)) return parsed
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+    return []
+  }
+
+  return {
+    id: r.id as string,
+    land_id: r.land_id as string,
+    land_code: (r.land_code as string) || '',
+    land_name: (r.land_name as string) || '',
+    recipients: parseJsonArray(r.recipients),
+    cc: parseJsonArray(r.cc),
+    bcc: parseJsonArray(r.bcc),
+    recipient_name: (r.recipient_name as string) || '',
+    subject: (r.subject as string) || '',
+    message_notes: (r.message_notes as string) || '',
+    sent_by_id: (r.sent_by_id as string) || '',
+    sent_by_name: (r.sent_by_name as string) || '',
+    sent_by_email: (r.sent_by_email as string) || '',
+    attached_docs: parseAttachedDocs(r.attached_docs),
+    attachments_count: typeof r.attachments_count === 'number' ? r.attachments_count : 0,
+    attachments_size_bytes:
+      typeof r.attachments_size_bytes === 'number' ? r.attachments_size_bytes : 0,
+    status: (r.status as 'enviado' | 'falha' | 'pendente') || 'pendente',
+    provider_message_id: (r.provider_message_id as string) || '',
+    error_message: (r.error_message as string) || '',
+    created: r.created as string,
+    updated: r.updated as string,
+  }
 }
 
 export const settingsService = {

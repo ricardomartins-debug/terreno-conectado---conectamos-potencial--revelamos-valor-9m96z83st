@@ -1,17 +1,31 @@
 import React from 'react'
 import type { Land, Stage } from '@/types/crm'
 import { formatCurrency, formatArea, formatDateBr } from '@/lib/formatters'
-import { MapPin, User, Handshake, Tag, AlertCircle, FileCheck2, CalendarClock } from 'lucide-react'
+import {
+  MapPin,
+  User,
+  Handshake,
+  Tag,
+  AlertCircle,
+  FileCheck2,
+  CalendarClock,
+  Mail,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
 
 interface LandCardProps {
   land: Land
   stage?: Stage
   onClick: () => void
   onDragStart: (e: React.DragEvent<HTMLDivElement>, landId: string) => void
+  onSendEmail?: (land: Land) => void
 }
 
-export function LandCard({ land, stage, onClick, onDragStart }: LandCardProps) {
+export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: LandCardProps) {
+  const { user, isPartner } = useAuth()
+  const canSendEmail = (user?.role === 'admin' || user?.role === 'gestor') && !isPartner
   // Parsing de Produto/Faixa para exibição compacta
   const productDisplay =
     land.product_faixa_display ||
@@ -116,14 +130,34 @@ export function LandCard({ land, stage, onClick, onDragStart }: LandCardProps) {
         )}
       </div>
 
-      {/* Footer: Responsável e Atualização */}
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-        <span className="truncate max-w-[110px]" title={land.responsible_name || 'Sem responsável'}>
+      {/* Footer: Responsável e Atualização + Botão de Envio de E-mail */}
+      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 gap-1">
+        <span className="truncate max-w-[90px]" title={land.responsible_name || 'Sem responsável'}>
           Resp: {land.responsible_name || 'Interno'}
         </span>
-        <div className="flex items-center gap-1 shrink-0">
-          <CalendarClock className="w-3 h-3 text-slate-400" />
-          <span>{formatDateBr(land.updated || land.created)}</span>
+
+        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+          {canSendEmail && onSendEmail && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation()
+                onSendEmail(land)
+              }}
+              className="h-5 px-1.5 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-50 hover:text-blue-800 gap-1 font-medium"
+              title="Enviar apresentação deste terreno por e-mail"
+            >
+              <Mail className="h-3 w-3 text-blue-600" />
+              Enviar por e-mail
+            </Button>
+          )}
+
+          <div className="flex items-center gap-1 text-[10px] text-slate-400 shrink-0">
+            <CalendarClock className="w-3 h-3 text-slate-400" />
+            <span>{formatDateBr(land.updated || land.created)}</span>
+          </div>
         </div>
       </div>
     </div>

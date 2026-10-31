@@ -26,6 +26,7 @@ import {
 import { LandDocumentsTab } from './LandDocumentsTab'
 import { LandProposalsTab } from './LandProposalsTab'
 import { LandHistoryTab } from './LandHistoryTab'
+import { LandEmailHistoryTab } from './LandEmailHistoryTab'
 import { LandTasksTab } from './LandTasksTab'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -49,6 +50,7 @@ import {
   ExternalLink,
   AlertCircle,
   MessageSquare,
+  Mail,
 } from 'lucide-react'
 
 interface LandDetailsSheetProps {
@@ -58,6 +60,8 @@ interface LandDetailsSheetProps {
   onEdit: (land: Land) => void
   onRefreshBoard: () => Promise<void>
   stages: Stage[]
+  onSendEmail?: (land: Land) => void
+  onNavigateToSettings?: () => void
 }
 
 // Sub-componente para comentários rápidos de parceiros e equipe no histórico
@@ -130,6 +134,8 @@ export function LandDetailsSheet({
   onEdit,
   onRefreshBoard,
   stages,
+  onSendEmail,
+  onNavigateToSettings,
 }: LandDetailsSheetProps) {
   const { user, isPartner, canEdit, canViewSensitiveDocs } = useAuth()
   const { toast } = useToast()
@@ -278,6 +284,16 @@ export function LandDetailsSheet({
 
             {/* Botões de Ação Rápida */}
             <div className="flex items-center gap-2">
+              {(user?.role === 'admin' || user?.role === 'gestor') && !isPartner && onSendEmail && (
+                <Button
+                  size="sm"
+                  onClick={() => onSendEmail(land)}
+                  className="h-8 text-xs gap-1.5 bg-blue-700 hover:bg-blue-800 text-white shadow-xs font-semibold"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  Enviar por e-mail
+                </Button>
+              )}
               {canEdit && (
                 <Button
                   size="sm"
@@ -347,6 +363,14 @@ export function LandDetailsSheet({
               >
                 <Clock className="w-3.5 h-3.5" /> Histórico ({history.length})
               </TabsTrigger>
+              {!isPartner && (
+                <TabsTrigger
+                  value="emails"
+                  className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8 text-blue-700"
+                >
+                  <Mail className="w-3.5 h-3.5" /> Envios de E-mail
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -663,6 +687,17 @@ export function LandDetailsSheet({
             <TabsContent value="history" className="mt-0">
               <LandHistoryTab landId={land.id} history={history} onRefresh={loadExtras} />
             </TabsContent>
+
+            {/* ABA 6: HISTÓRICO DE E-MAILS (Apenas Equipe Interna) */}
+            {!isPartner && (
+              <TabsContent value="emails" className="mt-0">
+                <LandEmailHistoryTab
+                  landId={land.id}
+                  canSendEmail={(user?.role === 'admin' || user?.role === 'gestor') && !isPartner}
+                  onOpenSendModal={onSendEmail ? () => onSendEmail(land) : undefined}
+                />
+              </TabsContent>
+            )}
           </div>
         </Tabs>
       </SheetContent>

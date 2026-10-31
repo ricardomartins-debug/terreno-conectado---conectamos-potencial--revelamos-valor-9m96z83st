@@ -15,6 +15,7 @@ interface KanbanBoardProps {
   onRefresh: () => Promise<void>
   onLandClick: (land: Land) => void
   onOpenNewLandModal: (defaultStageId?: string) => void
+  onSendEmail?: (land: Land) => void
 }
 
 const initialFilters: FilterState = {
@@ -35,6 +36,7 @@ export function KanbanBoard({
   onRefresh,
   onLandClick,
   onOpenNewLandModal,
+  onSendEmail,
 }: KanbanBoardProps) {
   const { user, isPartner, canEdit } = useAuth()
   const { toast } = useToast()
@@ -250,6 +252,7 @@ export function KanbanBoard({
               onLandClick={onLandClick}
               onAddLandInStage={(stId) => onOpenNewLandModal(stId)}
               onDropLand={handleDropLand}
+              onSendEmail={onSendEmail}
             />
           ))}
 

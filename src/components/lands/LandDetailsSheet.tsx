@@ -148,12 +148,27 @@ export function LandDetailsSheet({
     try {
       if (isPartner) {
         // Parceiro não lista propostas financeiras nem tarefas internas da equipe
-        const [docsData, histData] = await Promise.all([
-          documentsService.listByLand(land.id).catch(() => []),
-          historyService.listByLand(land.id).catch(() => []),
-        ])
-        setDocuments(docsData)
-        setHistory(histData)
+        try {
+          const [docsData, histData] = await Promise.all([
+            documentsService.listByLand(land.id),
+            historyService.listByLand(land.id),
+          ])
+          setDocuments(docsData)
+          setHistory(histData)
+        } catch (err: any) {
+          // Se o backend recusar com erro de acesso
+          if (err?.status === 403 || err?.status === 404) {
+            toast({
+              variant: 'destructive',
+              title: 'Acesso negado',
+              description: 'Você não tem permissão para visualizar este terreno ou seus anexos.',
+            })
+            onClose()
+            return
+          }
+          setDocuments([])
+          setHistory([])
+        }
         setProposals([])
         setTasks([])
       } else {

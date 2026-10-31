@@ -96,7 +96,13 @@ export default function Index() {
       // Se havia um terreno aberto nos detalhes, atualizar seus dados
       if (selectedLandForDetails) {
         const fresh = currentLands.find((l) => l.id === selectedLandForDetails.id)
-        if (fresh) setSelectedLandForDetails(fresh)
+        if (fresh) {
+          setSelectedLandForDetails(fresh)
+        } else {
+          // Se o terreno não está mais acessível pelo parceiro, fecha a ficha
+          setSelectedLandForDetails(null)
+          setIsDetailsOpen(false)
+        }
       }
     } catch (err) {
       console.error('Falha ao carregar dados do CRM:', err)
@@ -126,10 +132,19 @@ export default function Index() {
     setIsFormOpen(true)
   }
 
-  // Abertura da Ficha Completa
-  const handleSelectLand = (land: Land) => {
-    setSelectedLandForDetails(land)
-    setIsDetailsOpen(true)
+  // Abertura da Ficha Completa com verificação no backend
+  const handleSelectLand = async (land: Land) => {
+    try {
+      // Re-busca no backend para validar se o parceiro tem permissão de leitura
+      const fresh = await landsService.getById(land.id)
+      setSelectedLandForDetails(fresh)
+      setIsDetailsOpen(true)
+    } catch (err: any) {
+      console.error('Acesso negado ao abrir terreno:', err)
+      setSelectedLandForDetails(null)
+      setIsDetailsOpen(false)
+      alert('Acesso negado: Este terreno não está liberado para o seu perfil de parceiro.')
+    }
   }
 
   // Gestão de Parceiros

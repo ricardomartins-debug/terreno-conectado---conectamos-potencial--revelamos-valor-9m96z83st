@@ -146,14 +146,35 @@ export function PartnerModal({
     }
   }, [isOpen, partner])
 
-  // Lógica de toggle de etapa
+  // Lógica de toggle de etapa (atalho opcional de lote)
+  // Ao marcar uma etapa, sincroniza adicionando os terrenos daquela etapa na seleção individual.
+  // Ao desmarcar uma etapa, remove apenas os terrenos pertencentes àquela etapa que não foram re-marcados.
   const toggleStage = (stageId: string) => {
-    setSelectedStageIds((prev) =>
-      prev.includes(stageId) ? prev.filter((id) => id !== stageId) : [...prev, stageId],
-    )
+    const isCurrentlySelected = selectedStageIds.includes(stageId)
+    const landsInStage = lands.filter((l) => l.stage_id === stageId).map((l) => l.id)
+
+    if (isCurrentlySelected) {
+      // Desmarcando etapa
+      setSelectedStageIds((prev) => prev.filter((id) => id !== stageId))
+      setSelectedLandIds((prev) => prev.filter((id) => !landsInStage.includes(id)))
+      setLandSpecificPerms((prev) => {
+        const next = { ...prev }
+        landsInStage.forEach((id) => delete next[id])
+        return next
+      })
+    } else {
+      // Marcando etapa: adiciona etapa e inclui seus terrenos na seleção individual
+      setSelectedStageIds((prev) => [...prev, stageId])
+      setSelectedLandIds((prev) => {
+        const set = new Set([...prev, ...landsInStage])
+        return Array.from(set)
+      })
+    }
   }
 
-  // Lógica de toggle de terreno individual
+  // Lógica de toggle de terreno individual (CONTROLE PRINCIPAL)
+  // Desmarcar um terreno remove imediatamente o acesso daquele terreno.
+  // Se o terreno fazia parte de uma etapa marcada em lote, essa etapa é desmarcada para manter coerência.
   const toggleLand = (landId: string) => {
     setSelectedLandIds((prev) => {
       if (prev.includes(landId)) {
@@ -161,11 +182,33 @@ export function PartnerModal({
         const updatedPerms = { ...landSpecificPerms }
         delete updatedPerms[landId]
         setLandSpecificPerms(updatedPerms)
+
+        // Se esse terreno pertencia a uma etapa marcada em lote, desmarca a etapa
+        const targetLand = lands.find((l) => l.id === landId)
+        if (targetLand && targetLand.stage_id && selectedStageIds.includes(targetLand.stage_id)) {
+          setSelectedStageIds((stagesPrev) =>
+            stagesPrev.filter((sid) => sid !== targetLand.stage_id),
+          )
+        }
+
         return next
       } else {
         return [...prev, landId]
       }
     })
+  }
+
+  // Marcar todos os filtrados
+  const handleSelectAllFiltered = () => {
+    const idsToAdd = filteredLands.map((l) => l.id)
+    setSelectedLandIds((prev) => Array.from(new Set([...prev, ...idsToAdd])))
+  }
+
+  // Desmarcar todos os terrenos individuais
+  const handleClearAllSelected = () => {
+    setSelectedLandIds([])
+    setSelectedStageIds([])
+    setLandSpecificPerms({})
   }
 
   // Alterar permissão de um terreno
@@ -483,25 +526,26 @@ export function PartnerModal({
               </div>
             </TabsContent>
 
-            {/* ABA 2: PERMISSÕES DE CARTEIRA (LOTE POR ETAPA + INDIVIDUAL + AÇÕES) */}
+            {/* ABA 2: PERMISSÕES DE CARTEIRA (INDIVIDUAL COMO CONTROLE PRINCIPAL + ATALHO POR ETAPA) */}
             <TabsContent value="permissions" className="mt-0 space-y-4">
               {/* Nível de Ação Padrão */}
               <div className="p-3.5 bg-blue-50/60 border border-blue-200/80 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                       <Shield className="w-4 h-4 text-blue-600" /> O que o parceiro pode fazer nas
                       áreas liberadas:
                     </span>
                     <p className="text-[11px] text-blue-700 mt-0.5">
-                      Define a permissão geral do parceiro (pode ser refinada área a área abaixo).
+                      Define a permissão geral do parceiro (pode ser refinada área a área
+                      individualmente abaixo).
                     </p>
                   </div>
                   <Select
                     value={defaultPermission}
                     onValueChange={(v) => setDefaultPermission(v as PartnerActionPermission)}
                   >
-                    <SelectTrigger className="w-48 h-8 text-xs bg-white font-medium border-blue-200">
+                    <SelectTrigger className="w-full sm:w-52 h-8 text-xs bg-white font-medium border-blue-200">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -513,23 +557,178 @@ export function PartnerModal({
                 </div>
               </div>
 
-              {/* Liberação em Lote por Etapa */}
-              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-2.5">
+              {/* CONTROLE PRINCIPAL: Liberação Individual de Terrenos Específicos */}
+              <div className="p-4 bg-white border-2 border-blue-200/90 rounded-xl space-y-3 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                      <FileCheck2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-bold text-slate-900">
+                          Liberação Individual de Terrenos Específicos
+                        </h4>
+                        <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-600 text-white px-2 py-0.5 rounded-full">
+                          Controle Principal
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Marque exatamente os terrenos que este parceiro poderá ver. Desmarcar revoga
+                        o acesso imediatamente.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="text-[11px] font-semibold bg-blue-50 text-blue-800 border-blue-200"
+                    >
+                      {selectedLandIds.length} terreno(s) liberado(s)
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Barra de busca de terrenos e ações em massa */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <Input
+                      placeholder="Buscar por código (ex: TRN-0001), nome ou cidade..."
+                      value={landSearchQuery}
+                      onChange={(e) => setLandSearchQuery(e.target.value)}
+                      className="h-8 pl-8 text-xs bg-slate-50 border-slate-200 focus:bg-white"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSelectAllFiltered}
+                      className="h-8 text-[11px] px-2.5 text-slate-600 hover:text-slate-900"
+                      title="Marcar todos os terrenos visíveis na busca"
+                    >
+                      Marcar Filtrados
+                    </Button>
+                    {selectedLandIds.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleClearAllSelected}
+                        className="h-8 text-[11px] px-2.5 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        title="Desmarcar todos os terrenos"
+                      >
+                        Limpar Seleção
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Lista de seleção individual */}
+                <div className="max-h-64 overflow-y-auto space-y-1 pr-1 border border-slate-100 rounded-lg p-1 bg-slate-50/40">
+                  {filteredLands.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      Nenhum terreno encontrado para a busca &ldquo;{landSearchQuery}&rdquo;.
+                    </div>
+                  ) : (
+                    filteredLands.map((l) => {
+                      const isSelected = selectedLandIds.includes(l.id)
+                      const currentPerm = landSpecificPerms[l.id] || defaultPermission
+                      const landStage = stages.find((s) => s.id === l.stage_id)
+
+                      return (
+                        <div
+                          key={l.id}
+                          className={`p-2.5 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors border ${
+                            isSelected
+                              ? 'bg-blue-50/90 border-blue-300 shadow-2xs'
+                              : 'bg-white border-slate-200/80 hover:bg-slate-50'
+                          }`}
+                        >
+                          <label className="flex items-center gap-3 min-w-0 cursor-pointer flex-1 select-none">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleLand(l.id)}
+                              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-100/80 px-1.5 py-0.5 rounded">
+                                  {l.code}
+                                </span>
+                                <span className="font-semibold text-slate-900 truncate">
+                                  {l.name}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  ({l.city}/{l.state})
+                                </span>
+                                {landStage && (
+                                  <span
+                                    className="text-[10px] px-1.5 py-0.2 rounded-full font-medium"
+                                    style={{
+                                      backgroundColor: `${landStage.color}15`,
+                                      color: landStage.color,
+                                    }}
+                                  >
+                                    {landStage.name}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </label>
+
+                          {/* Seletor de permissão por terreno */}
+                          {isSelected && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Select
+                                value={currentPerm}
+                                onValueChange={(val) =>
+                                  setPermissionForLand(l.id, val as PartnerActionPermission)
+                                }
+                              >
+                                <SelectTrigger className="h-7 text-[11px] w-36 bg-white border-blue-200">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="view">Somente Consultar</SelectItem>
+                                  <SelectItem value="comment">Comentar</SelectItem>
+                                  <SelectItem value="attach">Anexar Documentos</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* ATALHO OPCIONAL: Liberação em Lote por Etapa */}
+              <div className="p-4 bg-slate-50/70 border border-slate-200 rounded-xl space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-indigo-600" />
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900">
-                        Liberação em Lote por Etapa do Processo
-                      </h4>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-bold text-slate-900">
+                          Liberação em Lote por Etapa do Processo
+                        </h4>
+                        <span className="text-[10px] text-slate-500 font-medium bg-slate-100 px-1.5 py-0.2 rounded">
+                          Atalho Opcional
+                        </span>
+                      </div>
                       <p className="text-[11px] text-slate-500">
-                        Todos os terrenos atuais e futuros nestas etapas ficarão automaticamente
-                        visíveis ao parceiro.
+                        Atalho rápido para selecionar todos os terrenos pertencentes a uma etapa
+                        específica.
                       </p>
                     </div>
                   </div>
-                  <Badge variant="outline" className="text-[10px] font-semibold">
-                    {selectedStageIds.length} selecionadas
+                  <Badge variant="outline" className="text-[10px] font-semibold bg-white">
+                    {selectedStageIds.length} etapa(s)
                   </Badge>
                 </div>
 
@@ -542,10 +741,10 @@ export function PartnerModal({
                         key={st.id}
                         type="button"
                         onClick={() => toggleStage(st.id)}
-                        className={`p-2.5 rounded-lg border text-left flex items-center justify-between transition-all ${
+                        className={`p-2.5 rounded-lg border text-left flex items-center justify-between transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-indigo-50/80 border-indigo-400 text-indigo-950 font-semibold shadow-2xs'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-indigo-50/90 border-indigo-400 text-indigo-950 font-semibold shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -560,106 +759,6 @@ export function PartnerModal({
                           {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600" />}
                         </div>
                       </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Liberação Individual por Terreno */}
-              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <FileCheck2 className="w-4 h-4 text-blue-600" />
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900">
-                        Liberação Individual de Terrenos Específicos
-                      </h4>
-                      <p className="text-[11px] text-slate-500">
-                        Selecione áreas pontuais que este parceiro pode analisar, mesmo fora das
-                        etapas liberadas em lote.
-                      </p>
-                    </div>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-semibold self-start sm:self-auto"
-                  >
-                    {selectedLandIds.length} terrenos individuais
-                  </Badge>
-                </div>
-
-                {/* Barra de busca de terrenos */}
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                  <Input
-                    placeholder="Buscar terreno por código, nome ou cidade..."
-                    value={landSearchQuery}
-                    onChange={(e) => setLandSearchQuery(e.target.value)}
-                    className="h-8 pl-8 text-xs bg-slate-50"
-                  />
-                </div>
-
-                {/* Lista de seleção */}
-                <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100">
-                  {filteredLands.map((l) => {
-                    const isIndividuallySelected = selectedLandIds.includes(l.id)
-                    const isCoveredByStage = selectedStageIds.includes(l.stage_id)
-                    const currentPerm = landSpecificPerms[l.id] || defaultPermission
-
-                    return (
-                      <div
-                        key={l.id}
-                        className={`p-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-colors ${
-                          isIndividuallySelected
-                            ? 'bg-blue-50/70 border border-blue-200'
-                            : isCoveredByStage
-                              ? 'bg-indigo-50/30'
-                              : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <label className="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
-                          <input
-                            type="checkbox"
-                            checked={isIndividuallySelected || isCoveredByStage}
-                            disabled={isCoveredByStage}
-                            onChange={() => toggleLand(l.id)}
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
-                          />
-                          <div className="min-w-0">
-                            <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-100/70 px-1.5 py-0.2 rounded mr-1.5">
-                              {l.code}
-                            </span>
-                            <span className="font-medium text-slate-800 truncate">{l.name}</span>
-                            <span className="text-[11px] text-slate-400 ml-1.5">({l.city})</span>
-                            {isCoveredByStage && (
-                              <span className="ml-2 text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">
-                                Liberado por Etapa
-                              </span>
-                            )}
-                          </div>
-                        </label>
-
-                        {/* Seletor de permissão por terreno */}
-                        {(isIndividuallySelected || isCoveredByStage) && (
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Select
-                              value={currentPerm}
-                              onValueChange={(val) =>
-                                setPermissionForLand(l.id, val as PartnerActionPermission)
-                              }
-                            >
-                              <SelectTrigger className="h-7 text-[11px] w-36 bg-white border-slate-200">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="view">Somente Consultar</SelectItem>
-                                <SelectItem value="comment">Comentar</SelectItem>
-                                <SelectItem value="attach">Anexar Documentos</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        )}
-                      </div>
                     )
                   })}
                 </div>

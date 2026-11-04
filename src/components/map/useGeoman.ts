@@ -1,6 +1,6 @@
 // Camada de desenho/edição do mapa — Leaflet-Geoman + medidas Turf.js
 import { useEffect, useRef, useState } from 'react'
-import type L from 'leaflet'
+import * as L from 'leaflet'
 import type { Feature, Geometry } from 'geojson'
 import { measureFeature, circleToPolygon, type GeoMeasurement } from '@/lib/geoMeasure'
 import { layerToFeature, type DrawLayerInfo } from '@/components/map/geoLayerUtils'

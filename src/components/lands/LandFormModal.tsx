@@ -39,7 +39,7 @@ import {
   AlertTriangle,
   Map as MapIcon,
 } from 'lucide-react'
-import type { PendingGeometry } from '@/types/geo'
+import type { PendingMapGeometry } from '@/types/geo'
 import type { GeoMeasurement } from '@/lib/geoMeasure'
 import { formatM2 } from '@/lib/geoMeasure'
 
@@ -52,7 +52,7 @@ interface LandFormModalProps {
   stages: Stage[]
   productCategories: string[]
   productTiers: string[]
-  mapGeometry?: PendingGeometry | null
+  mapGeometry?: PendingMapGeometry | null
   onMapGeometryConsumed?: () => void
 }
 

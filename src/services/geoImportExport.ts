@@ -3,7 +3,7 @@
 import * as toGeoJSON from '@tmcw/togeojson'
 import JSZip from 'jszip'
 import * as turf from '@turf/turf'
-import type { FeatureCollection, Geometry } from 'geojson'
+import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { measureFeature, formatM2, formatMeters, type GeoMeasurement } from '@/lib/geoMeasure'
 
 export type GeoFileType = 'kml' | 'kmz' | 'geojson'
@@ -117,8 +117,8 @@ export function summarizeElements(fc: FeatureCollection<Geometry>): string {
   return parts.join(' • ') || 'vazio'
 }
 
-// Exporta um FeatureCollection de volta para KML (texto)
-export function exportToKml(fc: FeatureCollection<Geometry>): string {
+// Exporta um FeatureCollection de volta para KML (texto). Com filename, baixa o arquivo.
+export function exportToKml(fc: FeatureCollection<Geometry>, filename?: string): string {
   const esc = (s: string) =>
     String(s)
       .replace(/&/g, '&amp;')
@@ -180,6 +180,15 @@ export function exportToKml(fc: FeatureCollection<Geometry>): string {
     kml += `<Placemark><name>${name}</name>${desc}${geom}</Placemark>\n`
   }
   kml += `</Document></kml>`
+  if (filename) {
+    const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${filename}.kml`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
   return kml
 }
 
@@ -194,4 +203,4 @@ export function totalAreaSqm(fc: FeatureCollection<Geometry>): number {
   return Math.round(total)
 }
 
-export { formatM2, formatMeters }
+export { formatM2, formatMeters, formatHectares } from '@/lib/geoMeasure'

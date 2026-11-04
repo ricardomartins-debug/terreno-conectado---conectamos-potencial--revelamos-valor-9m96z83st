@@ -1,6 +1,6 @@
 // Tela "Mapa de Terrenos" — Leaflet + ESRI World Imagery / OSM, Geoman, importação KMZ e painel lateral
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type L from 'leaflet'
+import * as L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { useAuth } from '@/contexts/AuthContext'
 import type { Land, Stage } from '@/types/crm'
@@ -24,6 +24,16 @@ import { layerToFeature, duplicateLayer, type DrawLayerInfo } from './geoLayerUt
 import { useGeoman } from './useGeoman'
 import { SaveFeatureDialog } from './MeasurePanel'
 import { geoFileIdOf, safeParse } from './geoHelpers'
+import {
+  parseLandGeometry,
+  centroidOf,
+  extractCoords,
+  geoCache,
+  geocodeLand,
+  addMarker,
+  formatAreaLabel,
+  escapeHtml,
+} from './geoHelpers'
 import { geoService } from '@/services/geoService'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
@@ -281,7 +291,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     setImportMsg(null)
     try {
       const parsed = await parseGeoFile(file)
-      if (!parsed.features.length) {
+      if (!parsed.collection.features.length) {
         setImportMsg('Nenhum elemento geográfico encontrado no arquivo.')
         setImporting(false)
         return
@@ -290,11 +300,11 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       const formData = new FormData()
       formData.append('name', file.name)
       formData.append('source_format', parsed.type)
-      formData.append('feature_count', String(parsed.features.length))
+      formData.append('feature_count', String(parsed.collection.features.length))
       formData.append('is_visible', 'true')
       formData.append(
         'geojson',
-        JSON.stringify({ type: 'FeatureCollection', features: parsed.features }),
+        JSON.stringify({ type: 'FeatureCollection', features: parsed.collection.features }),
       )
       if (parsed.type !== 'geojson') {
         formData.append('file', file, file.name)
@@ -302,7 +312,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       const record = await geoService.files.create(formData)
       // Cria as features vinculadas ao arquivo importado
       const created: GeoFeatureRecord[] = []
-      for (const f of parsed.features) {
+      for (const f of parsed.collection.features) {
         const m = measureFeature(f as Feature<Geometry>)
         const rec = await geoService.features.create({
           geom_type: normalizeGeomType(f.geometry.type),
@@ -321,10 +331,9 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       }
       setFiles((prev) => [record, ...prev])
       setFeatures((prev) => [...prev, ...created])
-      setImportMsg(`${parsed.features.length} elemento(s) importado(s) de ${file.name}.`)
+      setImportMsg(`${parsed.collection.features.length} elemento(s) importado(s) de ${file.name}.`)
       // Zoom no conteúdo importado
-      const fc: FeatureCollection = { type: 'FeatureCollection', features: parsed.features as any }
-      fitToFeatures(fc)
+      fitToFeatures(parsed.collection)
     } catch (e: any) {
       console.error(e)
       setImportMsg(`Falha na importação: ${e?.message || e}`)
@@ -475,7 +484,9 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           let props: Record<string, unknown> = {}
           if (f.properties) {
             props =
-              typeof f.properties === 'string' ? (safeParse(f.properties) ?? {}) : f.properties
+              typeof f.properties === 'string'
+                ? ((safeParse(f.properties) as unknown as Record<string, unknown>) ?? {})
+                : (f.properties as unknown as Record<string, unknown>)
           }
           return { type: 'Feature', properties: props, geometry: geom } as Feature
         }),
@@ -577,7 +588,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         {/* Barra de busca e controles */}
         <div className="absolute top-3 left-14 right-3 z-[500] flex flex-wrap items-center gap-2 pointer-events-none">
           <div className="pointer-events-auto flex-1 max-w-md">
-            <MapSearchBar onSearch={handleSearch} />
+            <MapSearchBar onResult={(lat, lng) => handleSearch(`${lat},${lng}`, true)} />
           </div>
           <div className="pointer-events-auto flex gap-1.5">
             <button

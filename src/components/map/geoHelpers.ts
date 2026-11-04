@@ -37,7 +37,11 @@ export function parseLandGeometry(land: Land): Geometry | null {
   const parsed = safeParse(raw)
   if (!parsed) return null
   // Aceita Feature, FeatureCollection (primeira feature) ou geometria pura
-  const geom = parsed as { geometry?: Geometry; features?: Array<{ geometry: Geometry }> }
+  const geom = parsed as {
+    type?: string
+    geometry?: Geometry
+    features?: Array<{ geometry: Geometry }>
+  }
   if (geom.type === 'Feature' && geom.geometry) return geom.geometry
   if (geom.type === 'FeatureCollection' && geom.features?.length) return geom.features[0].geometry
   if ((parsed as Geometry).type) return parsed as Geometry
@@ -89,7 +93,10 @@ export function safeParse(raw: unknown): Geometry | null {
 export function geoFileIdOf(feature: GeoFeatureRecord): string | null {
   const props = feature.properties
   if (!props) return null
-  const parsed = typeof props === 'string' ? safeParse(props) : (props as Record<string, unknown>)
+  const parsed: Record<string, unknown> | null =
+    typeof props === 'string'
+      ? ((safeParse(props) as unknown as Record<string, unknown> | null) ?? null)
+      : ((props as unknown as Record<string, unknown>) ?? null)
   const id = parsed?.geo_file_id
   return typeof id === 'string' && id ? id : null
 }

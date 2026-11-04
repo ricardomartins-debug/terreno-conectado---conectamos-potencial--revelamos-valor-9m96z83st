@@ -103,8 +103,11 @@ export function circleToPolygon(
   center: [number, number], // [lng, lat]
   radiusMeters: number,
   steps = 64,
-): Feature<'Polygon'> {
-  return turf.circle(center, radiusMeters, { steps, units: 'meters' }) as Feature<'Polygon'>
+): Feature<Geometry> {
+  return turf.circle(center, radiusMeters, {
+    steps,
+    units: 'meters',
+  }) as unknown as Feature<Geometry>
 }
 
 // Distância entre dois pontos [lng, lat] em metros

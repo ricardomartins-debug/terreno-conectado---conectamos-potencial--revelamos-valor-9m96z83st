@@ -9,16 +9,16 @@ import type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
 export type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
-// Acesso único do MapView aos dois serviços (evita importar os dois nomes longos)
-export const geoService = {
-  features: geoFeaturesService,
-  files: geoFilesService,
-}
-
 export const geoFeaturesService = {
   async list(filter = ''): Promise<GeoFeatureRecord[]> {
     return await pb.collection('geo_features').getFullList<GeoFeatureRecord>({
       filter,
+      sort: '-created',
+    })
+  },
+
+  async listAll(): Promise<GeoFeatureRecord[]> {
+    return await pb.collection('geo_features').getFullList<GeoFeatureRecord>({
       sort: '-created',
     })
   },
@@ -51,6 +51,12 @@ export const geoFilesService = {
     })
   },
 
+  async listAll(): Promise<GeoFileRecord[]> {
+    return await pb.collection('geo_files').getFullList<GeoFileRecord>({
+      sort: '-created',
+    })
+  },
+
   async listByLand(landId: string): Promise<GeoFileRecord[]> {
     return await pb.collection('geo_files').getFullList<GeoFileRecord>({
       filter: `land_id = "${landId}"`,
@@ -74,6 +80,12 @@ export const geoFilesService = {
     if (!rec.file) return ''
     return pb.files.getURL(rec as any, rec.file)
   },
+}
+
+// Acesso único do MapView aos dois serviços (evita importar os dois nomes longos)
+export const geoService = {
+  features: geoFeaturesService,
+  files: geoFilesService,
 }
 
 // Geocodificação gratuita (Nominatim / OpenStreetMap) — sem chave de API

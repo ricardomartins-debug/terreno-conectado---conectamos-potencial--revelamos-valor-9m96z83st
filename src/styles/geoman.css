@@ -1,0 +1,132 @@
+/*
+ * Estilos mínimos do Leaflet-Geoman (cópia local).
+ * O pacote @geoman-io/leaflet-geoman-free bloqueia o subpath dist/*.css
+ * via "exports" do package.json, o que quebra o build do Vite — por isso
+ * mantemos aqui as classes essenciais das barras de ferramentas.
+ */
+.pm-toolbar-container {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  left: 10px;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pm-toolbar-container .pm-toolbar-group {
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  padding: 2px;
+}
+
+.pm-toolbar-container .pm-button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #333333;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pm-toolbar-container .pm-button:hover {
+  background: #f0f0f0;
+}
+
+.pm-toolbar-container .pm-button.pm-button-active {
+  background: #3388ff;
+  color: #ffffff;
+}
+
+.pm-toolbar-container .pm-button-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pm-draw,
+.pm-edit,
+.pm-drag,
+.pm-remove,
+.pm-cut,
+.pm-marker,
+.pm-polyline,
+.pm-polygon,
+.pm-rectangle,
+.pm-circle,
+.pm-line,
+.pm-text,
+.pm-editmode,
+.pm-dragmode,
+.pm-cutmode,
+.pm-removemode {
+  background-color: currentColor;
+  mask-size: contain;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  width: 22px;
+  height: 22px;
+  color: #4a4a4a;
+}
+
+.pm-button.pm-button-active.pm-draw,
+.pm-button.pm-button-active.pm-edit,
+.pm-button.pm-button-active.pm-drag,
+.pm-button.pm-button-active.pm-remove {
+  color: #ffffff;
+}
+
+.pm-actions {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.pm-actions .pm-button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #333333;
+  cursor: pointer;
+}
+
+.pm-text-marker {
+  background: transparent;
+  white-space: nowrap;
+}
+
+.pm-polyline-measure,
+.pm-measure-tooltip {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #3388ff;
+  border-radius: 3px;
+  color: #1a1a1a;
+  font-size: 11px;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.pm-snap-line {
+  border: 1px dashed rgba(51, 136, 255, 0.8);
+}

@@ -24,8 +24,9 @@ interface LandCardProps {
 }
 
 export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: LandCardProps) {
-  const { user, isPartner } = useAuth()
-  const canSendEmail = (user?.role === 'admin' || user?.role === 'gestor') && !isPartner
+  const { user, isPartner, canEdit } = useAuth()
+  // Visualizador (consulta) não envia e-mails nem arrasta cards
+  const canSendEmail = (user?.role === 'admin' || user?.role === 'gestor') && !isPartner && canEdit
   // Parsing de Produto/Faixa para exibição compacta
   const productDisplay =
     land.product_faixa_display ||
@@ -36,7 +37,7 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
 
   return (
     <div
-      draggable
+      draggable={canEdit}
       onDragStart={(e) => onDragStart(e, land.id)}
       onClick={onClick}
       className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 p-3.5 shadow-2xs hover:shadow-md transition-all duration-150 cursor-pointer select-none"

@@ -3,6 +3,7 @@ import type { Land, Stage } from '@/types/crm'
 import { LandCard } from './LandCard'
 import { formatCurrencyCompact, formatAreaCompact } from '@/lib/formatters'
 import { Plus } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
 
 interface KanbanColumnProps {
   stage: Stage
@@ -21,6 +22,7 @@ export function KanbanColumn({
   onDropLand,
   onSendEmail,
 }: KanbanColumnProps) {
+  const { canEdit } = useAuth()
   const [isOver, setIsOver] = useState(false)
 
   // Totais da coluna
@@ -92,14 +94,15 @@ export function KanbanColumn({
       {/* Lista de Cards com Scroll vertical */}
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-[140px]">
         {lands.map((land) => (
-          <LandCard
-            key={land.id}
-            land={land}
-            stage={stage}
-            onClick={() => onLandClick(land)}
-            onDragStart={handleDragStart}
-            onSendEmail={onSendEmail}
-          />
+          <div key={land.id}>
+            <LandCard
+              land={land}
+              stage={stage}
+              onClick={() => onLandClick(land)}
+              onDragStart={handleDragStart}
+              onSendEmail={onSendEmail}
+            />
+          </div>
         ))}
 
         {lands.length === 0 && (
@@ -109,16 +112,18 @@ export function KanbanColumn({
         )}
       </div>
 
-      {/* Botão de Adição Rápida na Etapa */}
-      <div className="p-2 border-t border-slate-200/40 bg-white/40 rounded-b-2xl">
-        <button
-          onClick={() => onAddLandInStage(stage.id)}
-          className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-600 hover:text-blue-600 hover:bg-white py-1.5 rounded-lg border border-transparent hover:border-slate-200 transition-colors font-medium"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Adicionar nesta etapa</span>
-        </button>
-      </div>
+      {/* Botão de Adição Rápida na Etapa (somente quem edita) */}
+      {canEdit && (
+        <div className="p-2 border-t border-slate-200/40 bg-white/40 rounded-b-2xl">
+          <button
+            onClick={() => onAddLandInStage(stage.id)}
+            className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-600 hover:text-blue-600 hover:bg-white py-1.5 rounded-lg border border-transparent hover:border-slate-200 transition-colors font-medium"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Adicionar nesta etapa</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }

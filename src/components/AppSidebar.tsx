@@ -5,6 +5,7 @@ import {
   KanbanSquare,
   ListFilter,
   Users2,
+  UserCog,
   Handshake,
   CalendarCheck2,
   FileSpreadsheet,
@@ -16,6 +17,7 @@ import {
   Menu,
   X,
   UserCheck,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -32,6 +34,7 @@ export type NavTab =
   | 'email_history'
   | 'partners_portal'
   | 'settings'
+  | 'users'
 
 interface AppSidebarProps {
   currentTab: NavTab
@@ -48,7 +51,7 @@ export function AppSidebar({
   landsCount = 0,
   pendingTasksCount = 0,
 }: AppSidebarProps) {
-  const { user, logout, role, isPartner } = useAuth()
+  const { user, logout, role, isPartner, isMaster } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // Itens de navegação filtrados conforme o perfil do usuário logado.
@@ -113,6 +116,18 @@ export function AppSidebar({
   ]
 
   const navItems = isPartner ? allNavItems.filter((item) => !item.hideForPartner) : allNavItems
+
+  // Aba "Usuários" existe somente para o acesso mãe (Administrador principal).
+  const masterNavItems = isMaster
+    ? [
+        {
+          id: 'users' as NavTab,
+          label: 'Usuários',
+          icon: UserCog,
+        },
+      ]
+    : []
+  navItems.push(...masterNavItems)
 
   const handleSelect = (tab: NavTab) => {
     onSelectTab(tab)
@@ -252,18 +267,21 @@ export function AppSidebar({
                 </p>
                 <div className="flex items-center gap-1 text-[10px] text-slate-500">
                   <UserCheck className="w-2.5 h-2.5 text-blue-500" />
-                  <span className="truncate">{roleLabels[role] || 'Administrador'}</span>
+                  <span className="truncate">
+                    {isMaster ? 'Acesso mãe' : roleLabels[role] || 'Administrador'}
+                  </span>
                 </div>
               </div>
             </div>
-            <button
-              onClick={logout}
-              title="Sair do sistema"
-              className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            {isMaster && <ShieldCheck className="w-4 h-4 text-violet-500 shrink-0" />}
           </div>
+          <button
+            onClick={logout}
+            title="Sair do sistema"
+            className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
     </>

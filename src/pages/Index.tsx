@@ -10,6 +10,7 @@ import { TableView } from '@/components/views/TableView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { OwnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
 import { EmailHistoryView } from '@/components/views/EmailHistoryView'
+import { UsersView } from '@/components/views/UsersView'
 import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
 import { SendLandEmailModal } from '@/components/lands/SendLandEmailModal'
@@ -25,7 +26,8 @@ import type { Land, Stage, LandTask, ProductOptionsSetting, PartnerRecord } from
 import { Loader2 } from 'lucide-react'
 
 export default function Index() {
-  const { user, isLoading: authLoading, isPartner } = useAuth()
+  const { user, isLoading: authLoading, isPartner, isMaster, canEdit } = useAuth()
+  const canSendEmail = user?.role === 'admin' || user?.role === 'gestor'
 
   // Navegação
   const [currentTab, setCurrentTab] = useState<NavTab>('kanban')
@@ -215,9 +217,9 @@ export default function Index() {
               isLoading={dataLoading}
               onRefresh={loadInitialData}
               onLandClick={handleSelectLand}
-              onOpenNewLandModal={handleOpenNewLand}
-              onOpenAiLandModal={handleOpenAiLand}
-              onSendEmail={handleOpenSendEmail}
+              onOpenNewLandModal={canEdit ? handleOpenNewLand : undefined}
+              onOpenAiLandModal={canEdit ? handleOpenAiLand : undefined}
+              onSendEmail={canSendEmail ? handleOpenSendEmail : undefined}
             />
           )}
 
@@ -226,7 +228,7 @@ export default function Index() {
               lands={lands}
               stages={stages}
               onSelectLand={handleSelectLand}
-              onOpenNewLand={() => handleOpenNewLand()}
+              onOpenNewLand={canEdit ? () => handleOpenNewLand() : undefined}
             />
           )}
 
@@ -236,7 +238,7 @@ export default function Index() {
               stages={stages}
               tasks={tasks}
               onSelectLand={handleSelectLand}
-              onOpenNewLand={() => handleOpenNewLand()}
+              onOpenNewLand={canEdit ? () => handleOpenNewLand() : undefined}
             />
           )}
 
@@ -293,6 +295,8 @@ export default function Index() {
               onRefreshOptions={loadInitialData}
             />
           )}
+
+          {currentTab === 'users' && isMaster && <UsersView />}
         </div>
       </main>
 
@@ -338,7 +342,7 @@ export default function Index() {
         }}
         onRefreshBoard={loadInitialData}
         stages={stages}
-        onSendEmail={handleOpenSendEmail}
+        onSendEmail={canSendEmail ? handleOpenSendEmail : undefined}
         onNavigateToSettings={() => setCurrentTab('settings')}
       />
 

@@ -284,16 +284,19 @@ export function LandDetailsSheet({
 
             {/* Botões de Ação Rápida */}
             <div className="flex items-center gap-2">
-              {(user?.role === 'admin' || user?.role === 'gestor') && !isPartner && onSendEmail && (
-                <Button
-                  size="sm"
-                  onClick={() => onSendEmail(land)}
-                  className="h-8 text-xs gap-1.5 bg-blue-700 hover:bg-blue-800 text-white shadow-xs font-semibold"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  Enviar por e-mail
-                </Button>
-              )}
+              {canEdit &&
+                (user?.role === 'admin' || user?.role === 'gestor') &&
+                !isPartner &&
+                onSendEmail && (
+                  <Button
+                    size="sm"
+                    onClick={() => onSendEmail(land)}
+                    className="h-8 text-xs gap-1.5 bg-blue-700 hover:bg-blue-800 text-white shadow-xs font-semibold"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    Enviar por e-mail
+                  </Button>
+                )}
               {canEdit && (
                 <Button
                   size="sm"

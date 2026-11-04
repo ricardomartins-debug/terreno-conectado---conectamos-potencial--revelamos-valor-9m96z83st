@@ -15,6 +15,7 @@ interface KanbanBoardProps {
   onRefresh: () => Promise<void>
   onLandClick: (land: Land) => void
   onOpenNewLandModal: (defaultStageId?: string) => void
+  onOpenAiLandModal?: () => void
   onSendEmail?: (land: Land) => void
 }
 
@@ -36,6 +37,7 @@ export function KanbanBoard({
   onRefresh,
   onLandClick,
   onOpenNewLandModal,
+  onOpenAiLandModal,
   onSendEmail,
 }: KanbanBoardProps) {
   const { user, isPartner, canEdit } = useAuth()
@@ -209,6 +211,17 @@ export function KanbanBoard({
         </div>
 
         <div className="flex items-center gap-2">
+          {!isPartner && canEdit && onOpenAiLandModal && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenAiLandModal()}
+              className="border-violet-300 text-violet-700 hover:bg-violet-50 hover:text-violet-800 font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Cadastrar com IA</span>
+            </Button>
+          )}
           {!isPartner && canEdit && (
             <Button
               size="sm"

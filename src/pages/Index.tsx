@@ -13,6 +13,7 @@ import { EmailHistoryView } from '@/components/views/EmailHistoryView'
 import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
 import { SendLandEmailModal } from '@/components/lands/SendLandEmailModal'
+import { AiLandChatModal } from '@/components/lands/AiLandChatModal'
 import {
   stagesService,
   landsService,
@@ -53,6 +54,9 @@ export default function Index() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingLand, setEditingLand] = useState<Land | null>(null)
   const [defaultStageIdForNew, setDefaultStageIdForNew] = useState<string | undefined>(undefined)
+
+  // Modal "Cadastrar com IA" (conversa com o assistente nativo)
+  const [isAiChatOpen, setIsAiChatOpen] = useState(false)
 
   // Modal de Parceiro
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false)
@@ -136,6 +140,12 @@ export default function Index() {
     setIsFormOpen(true)
   }
 
+  // Abertura do assistente de cadastro por IA
+  const handleOpenAiLand = () => {
+    if (isPartner) return
+    setIsAiChatOpen(true)
+  }
+
   // Abertura de Edição
   const handleEditLand = (land: Land) => {
     if (isPartner) return
@@ -206,6 +216,7 @@ export default function Index() {
               onRefresh={loadInitialData}
               onLandClick={handleSelectLand}
               onOpenNewLandModal={handleOpenNewLand}
+              onOpenAiLandModal={handleOpenAiLand}
               onSendEmail={handleOpenSendEmail}
             />
           )}
@@ -305,6 +316,15 @@ export default function Index() {
         stages={stages}
         productCategories={productOptions.categories}
         productTiers={productOptions.tiers}
+      />
+
+      {/* Modal "Cadastrar com IA" — conversa que alimenta as mesmas coleções do formulário */}
+      <AiLandChatModal
+        isOpen={isAiChatOpen}
+        onClose={() => setIsAiChatOpen(false)}
+        onCreated={loadInitialData}
+        stages={stages}
+        defaultStageId={defaultStageIdForNew}
       />
 
       {/* Ficha Completa do Terreno (Painel Lateral Amplo com Anexos, Propostas, Tarefas e Histórico) */}

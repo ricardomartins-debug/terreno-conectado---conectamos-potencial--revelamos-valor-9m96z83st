@@ -144,7 +144,8 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         if (geometry) {
           const geoLayer = L.geoJSON(geometry as any, {
             style: () => ({ color, fillColor: color, fillOpacity: 0.25, weight: 2 }),
-            pointToLayer: (_f, latlng) => L.circleMarker(latlng, { radius: 8, color, fillColor: color, fillOpacity: 0.6 }),
+            pointToLayer: (_f, latlng) =>
+              L.circleMarker(latlng, { radius: 8, color, fillColor: color, fillOpacity: 0.6 }),
           })
           group.addLayer(geoLayer)
           // Etiqueta central do polígono
@@ -337,10 +338,14 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           const geom = safeParse(f.geometry)
           if (!geom) continue
           const label = f.label || 'Elemento'
-          const layer = addImportedFeature(map, { type: 'Feature', properties: {}, geometry: geom }, {
-            layerGroup: group,
-            label,
-          })
+          const layer = addImportedFeature(
+            map,
+            { type: 'Feature', properties: {}, geometry: geom },
+            {
+              layerGroup: group,
+              label,
+            },
+          )
         }
         group.addTo(map)
         importLayersRef.current.set(fileRec.id, group)
@@ -395,7 +400,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     if (!res.ok) return
     const results = await res.json()
     if (results.length) {
-      map.setView([parseFloat(results[0].lat), parseFloat(results[0].lon]), 15)
+      map.setView([parseFloat(results[0].lat), parseFloat(results[0].lon)], 15)
     }
   }
 
@@ -509,7 +514,10 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           <div className="absolute bottom-6 left-14 z-[500] bg-white/95 rounded-lg shadow-lg border border-slate-200 p-3 max-w-xs text-xs space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-700">Medidas do desenho</span>
-              <button onClick={() => setActiveMeasure(null)} className="text-slate-400 hover:text-slate-600">
+              <button
+                onClick={() => setActiveMeasure(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>

@@ -173,16 +173,20 @@ export function MapSidebar({
     for (const f of features) {
       const fileId = geoFileIdOf(f)
       const fileRec = fileId ? fileById.get(fileId) : undefined
+      const linkedLand = f.land_id ? landById.get(f.land_id) : undefined
+      const linkedStage = linkedLand?.stage_id ? stageById[linkedLand.stage_id] : undefined
+      const drawColor = linkedStage?.color || (fileId ? '#f97316' : '#10b981')
       out.push({
         key: `feat:${f.id}`,
         kind: fileId ? 'import' : 'draw',
         id: f.id,
         name: f.label || f.geom_type,
-        color: fileId ? '#f97316' : '#3b82f6',
+        color: drawColor,
         areaSqm: f.area_sqm ?? null,
         perimeterM: f.perimeter_m ?? null,
         origin: fileRec ? fileRec.name : 'Desenho no mapa',
         isKmz: !!fileRec,
+        land: linkedLand,
         feature: f,
       })
     }

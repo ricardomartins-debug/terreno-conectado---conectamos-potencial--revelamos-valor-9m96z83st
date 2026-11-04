@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 
 interface KanbanColumnProps {
   stage: Stage
+  stages?: Stage[]
   lands: Land[]
   onLandClick: (land: Land) => void
   onAddLandInStage: (stageId: string) => void
@@ -16,6 +17,7 @@ interface KanbanColumnProps {
 
 export function KanbanColumn({
   stage,
+  stages,
   lands,
   onLandClick,
   onAddLandInStage,
@@ -93,17 +95,21 @@ export function KanbanColumn({
 
       {/* Lista de Cards com Scroll vertical */}
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-[140px]">
-        {lands.map((land) => (
-          <div key={land.id}>
-            <LandCard
-              land={land}
-              stage={stage}
-              onClick={() => onLandClick(land)}
-              onDragStart={handleDragStart}
-              onSendEmail={onSendEmail}
-            />
-          </div>
-        ))}
+        {lands.map((land) => {
+          const actualStage =
+            land.stage_id && stages ? stages.find((s) => s.id === land.stage_id) || stage : stage
+          return (
+            <div key={land.id}>
+              <LandCard
+                land={land}
+                stage={actualStage}
+                onClick={() => onLandClick(land)}
+                onDragStart={handleDragStart}
+                onSendEmail={onSendEmail}
+              />
+            </div>
+          )
+        })}
 
         {lands.length === 0 && (
           <div className="h-28 border border-dashed border-slate-300/80 rounded-xl flex items-center justify-center text-xs text-slate-400 bg-white/40">

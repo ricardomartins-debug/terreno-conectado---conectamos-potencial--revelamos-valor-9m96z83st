@@ -117,6 +117,12 @@ export function MapView({
     return m
   }, [stages])
 
+  const landById = useMemo(() => {
+    const m = new Map<string, Land>()
+    for (const l of lands) m.set(l.id, l)
+    return m
+  }, [lands])
+
   // ---- Inicialização do mapa ----
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -568,12 +574,21 @@ export function MapView({
         const geom = safeParse(f.geometry)
         if (!geom) continue
         const group = Lm.layerGroup()
+        const linkedLand = f.land_id ? landById.get(f.land_id) : undefined
+        const linkedStage = linkedLand?.stage_id ? stageById[linkedLand.stage_id] : undefined
+        const featColor = linkedStage?.color || '#10b981'
         addImportedFeature(
           map,
           { type: 'Feature', properties: {}, geometry: geom },
           {
             layerGroup: group,
             label: featureLabel(f),
+            style: {
+              color: featColor,
+              fillColor: featColor,
+              fillOpacity: 0.28,
+              weight: 2.5,
+            },
           },
         )
         group.addTo(map)

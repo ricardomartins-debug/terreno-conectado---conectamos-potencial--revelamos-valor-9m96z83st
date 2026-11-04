@@ -37,10 +37,16 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
 
   return (
     <div
+      data-land-id={land.id}
+      id={`land-card-${land.id}`}
       draggable={canEdit}
       onDragStart={(e) => onDragStart(e, land.id)}
       onClick={onClick}
-      className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 p-3.5 shadow-2xs hover:shadow-md transition-all duration-150 cursor-pointer select-none"
+      style={{
+        borderLeftColor: stage?.color || '#3B82F6',
+        borderLeftWidth: '4px',
+      }}
+      className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-slate-300 hover:shadow-md p-3.5 pl-3 shadow-2xs transition-all duration-150 cursor-pointer select-none overflow-hidden"
     >
       {/* Top Header: Código e Marcador de Etapa / Indicador de Pendência */}
       <div className="flex items-center justify-between gap-2 mb-2">
@@ -60,11 +66,21 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
         </div>
 
         {stage && (
-          <div
-            className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: stage.color || '#3B82F6' }}
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+            style={{
+              backgroundColor: `${stage.color || '#3B82F6'}18`,
+              color: stage.color || '#3B82F6',
+              border: `1px solid ${stage.color || '#3B82F6'}40`,
+            }}
             title={`Etapa: ${stage.name}`}
-          />
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: stage.color || '#3B82F6' }}
+            />
+            <span className="truncate max-w-[110px]">{stage.name}</span>
+          </span>
         )}
       </div>
 

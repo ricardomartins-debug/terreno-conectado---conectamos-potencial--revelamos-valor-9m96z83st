@@ -261,6 +261,7 @@ export function KanbanBoard({
             <KanbanColumn
               key={stage.id}
               stage={stage}
+              stages={stages}
               lands={landsByStage[stage.id] || []}
               onLandClick={onLandClick}
               onAddLandInStage={(stId) => onOpenNewLandModal(stId)}

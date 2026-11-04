@@ -1,7 +1,7 @@
-// Barra de busca por endereço/cidade/coordenadas (geocodificação Nominatim)
+// Barra de busca por endereço/cidade/coordenadas (geocodificação Nominatim).
+// Tema escuro flutuante, coerente com o painel "Terrenos Demarcados".
 import { useState } from 'react'
 import { Search, Loader2, MapPin } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { geocodeAddress } from '@/services/geoService'
 
@@ -60,40 +60,48 @@ export function MapSearchBar({ onResult }: MapSearchBarProps) {
   }
 
   return (
-    <div className="absolute top-3 left-3 z-[1000] w-[calc(100%-1.5rem)] max-w-md">
-      <div className="flex gap-2 bg-white/95 backdrop-blur rounded-lg shadow-lg border border-slate-200 p-2">
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-          placeholder="Buscar endereço, cidade ou lat, lng…"
-          className="h-9 text-sm"
-        />
-        <Button size="sm" onClick={handleSearch} disabled={isLoading} className="h-9 px-3">
+    <div className="absolute top-3 left-3 z-[1000] w-[calc(100%-1.5rem)] max-w-md map-search-wrap">
+      <div className="flex gap-2 bg-[#0b1220]/95 backdrop-blur rounded-xl shadow-lg shadow-black/40 border border-white/10 p-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            placeholder="Buscar endereço, cidade ou lat, lng…"
+            className="h-9 text-sm pl-9 bg-white/5 border-white/10 text-white placeholder:text-slate-500 focus-visible:ring-emerald-500/40"
+          />
+        </div>
+        <button
+          onClick={handleSearch}
+          disabled={isLoading}
+          className="h-9 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#04120a] flex items-center justify-center transition-colors disabled:opacity-60"
+          title="Buscar"
+        >
           {isLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
             <Search className="w-4 h-4" />
           )}
-        </Button>
+        </button>
       </div>
 
       {error && (
-        <div className="mt-1 text-xs bg-white/95 rounded-md border border-amber-200 bg-amber-50 text-amber-700 px-3 py-2 shadow">
+        <div className="mt-1 text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 px-3 py-2 shadow">
           {error}
         </div>
       )}
 
       {showResults && results.length > 0 && (
-        <div className="mt-1 bg-white rounded-lg shadow-lg border border-slate-200 max-h-64 overflow-y-auto">
+        <div className="mt-1 bg-[#0b1220] rounded-xl shadow-xl shadow-black/50 border border-white/10 max-h-64 overflow-y-auto">
           {results.map((r, i) => (
             <button
               key={i}
               onClick={() => handlePick(r)}
-              className="w-full text-left px-3 py-2.5 hover:bg-blue-50 border-b border-slate-100 last:border-0 flex items-start gap-2"
+              className="w-full text-left px-3 py-2.5 hover:bg-white/5 border-b border-white/5 last:border-0 flex items-start gap-2"
             >
-              <MapPin className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-              <span className="text-xs text-slate-700 leading-snug">{r.display_name}</span>
+              <MapPin className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+              <span className="text-xs text-slate-200 leading-snug">{r.display_name}</span>
             </button>
           ))}
         </div>

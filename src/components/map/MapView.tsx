@@ -1,29 +1,32 @@
-// Tela "Mapa de Terrenos" — Leaflet + ESRI World Imagery / OSM, Geoman, importação KMZ e painel lateral
+// Tela "Mapa de Terrenos" — Leaflet + ESRI World Imagery / OSM, Geoman, importação KMZ
+// e painel lateral flutuante. Tema escuro em tela cheia (satélite como fundo).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import * as L from 'leaflet'
+import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { useAuth } from '@/contexts/AuthContext'
 import type { Land, Stage } from '@/types/crm'
 import type { GeoFeatureRecord, GeoFileRecord, PendingMapGeometry } from '@/types/geo'
 import type { GeoMeasurement } from '@/lib/geoMeasure'
-import {
-  parseGeoFile,
-  exportToKml,
-  totalAreaSqm,
-  formatM2,
-  formatHectares,
-  formatMeters,
-} from '@/services/geoImportExport'
 import { measureFeature } from '@/lib/geoMeasure'
+import { exportToKml } from '@/services/geoImportExport'
 import { cn } from '@/lib/utils'
-import { Upload, X } from 'lucide-react'
+import {
+  Upload,
+  X,
+  Layers,
+  FolderOpen,
+  Maximize2,
+  Minimize2,
+  Plus,
+  Satellite,
+  Loader2,
+} from 'lucide-react'
 import { MapSidebar } from './MapSidebar'
 import { addImportedFeature } from './geoLayers'
 import { MapSearchBar } from './MapSearchBar'
-import { layerToFeature, duplicateLayer, type DrawLayerInfo } from './geoLayerUtils'
+import { duplicateLayer, type DrawLayerInfo } from './geoLayerUtils'
 import { useGeoman } from './useGeoman'
 import { SaveFeatureDialog } from './MeasurePanel'
-import { geoFileIdOf, safeParse } from './geoHelpers'
 import {
   parseLandGeometry,
   centroidOf,
@@ -31,12 +34,14 @@ import {
   geoCache,
   geocodeLand,
   addMarker,
-  formatAreaLabel,
   escapeHtml,
+  geoFileIdOf,
+  safeParse,
 } from './geoHelpers'
 import { geoService } from '@/services/geoService'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
+import '@/styles/mapTheme.css'
 
 interface MapViewProps {
   lands: Land[]
@@ -45,8 +50,15 @@ interface MapViewProps {
   onOpenNewLand: (geom: PendingMapGeometry) => void
 }
 
-const DEFAULT_CENTER: L.LatLngExpression = [-15.7942, -47.8822] // Brasília
+const DEFAULT_CENTER: [number, number] = [-15.7942, -47.8822] // Brasília
 const DEFAULT_ZOOM = 4
+
+// "34.341 m²" — metragem em m² para etiquetas do mapa
+function fmtM2Label(totalArea?: number | string | null): string {
+  const n = typeof totalArea === 'string' ? parseFloat(totalArea) : (totalArea ?? 0)
+  if (!n || n <= 0) return ''
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²`
+}
 
 export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewProps) {
   const { canEdit, isPartner } = useAuth()
@@ -57,7 +69,9 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   const [mapReady, setMapReady] = useState(false)
   const [baseLayer, setBaseLayer] = useState<'satellite' | 'streets'>('satellite')
   const [fullscreen, setFullscreen] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 768,
+  )
 
   // Dados geográficos
   const [features, setFeatures] = useState<GeoFeatureRecord[]>([])
@@ -68,12 +82,15 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   // Medida ativa / último desenho
   const [activeMeasure, setActiveMeasure] = useState<GeoMeasurement | null>(null)
   const [selectedDraw, setSelectedDraw] = useState<DrawLayerInfo | null>(null)
-  const pendingSaveRef = useRef<DrawLayerInfo | null>(null)
+  const drawLayersRef = useRef<Map<number, DrawLayerInfo>>(new Map())
 
   // Camadas Leaflet
   const landLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const importLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const labelMarkersRef = useRef<Map<string, L.Marker>>(new Map())
+
+  // Contagem exibida no botão "Terrenos (N)" e no painel (terrenos + desenhos/arquivos)
+  const totalCount = lands.length + features.length
 
   const stageById = useMemo(() => {
     const m: Record<string, Stage> = {}
@@ -85,15 +102,17 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
     let cancelled = false
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
       if (cancelled || !containerRef.current || mapRef.current) return
-      const map = L.map(containerRef.current, {
+      const map = Lm.map(containerRef.current, {
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
-        zoomControl: true,
-        fullscreenControl: false,
+        zoomControl: false,
       })
+      // Controles de zoom (+/−) no canto inferior direito
+      if (map.zoomControl) map.removeControl(map.zoomControl)
+      map.addControl(Lm.control.zoom({ position: 'bottomright' }))
       mapRef.current = map
       setMapReady(true)
     })
@@ -105,27 +124,26 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     }
   }, [])
 
-  // ---- Troca de camada base ----
+  // ---- Troca de camada base (satélite ESRI / ruas OSM) ----
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
-      ;(map as any)._baseLayers = (map as any)._baseLayers || {}
-      const cache = (map as any)._baseLayers
+    const map = mapRef.current as any
+    if (!map || !mapReady) return
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+      map._baseLayers = map._baseLayers || {}
+      const cache = map._baseLayers
       if (!cache.satellite) {
-        cache.satellite = L.tileLayer(
+        cache.satellite = Lm.tileLayer(
           'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
           { maxZoom: 19, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
         )
-        cache.streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        cache.streets = Lm.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '© OpenStreetMap contributors',
         })
       }
-      // Remove todas as camadas de tiles e adiciona a escolhida
       map.eachLayer((l: any) => {
-        if (l instanceof L.TileLayer) map.removeLayer(l)
+        if (l instanceof Lm.TileLayer) map.removeLayer(l)
       })
       cache[baseLayer].addTo(map)
     })
@@ -143,16 +161,15 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   }, [])
 
   useEffect(() => {
-    reloadGeo()
+    void reloadGeo()
   }, [reloadGeo])
 
   // ---- Renderizar terrenos no mapa ----
   useEffect(() => {
-    const map = mapRef.current
+    const map = mapRef.current as any as import('leaflet').Map | null
     if (!map || !mapReady) return
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
-      // Limpa camadas anteriores
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
       for (const [, group] of landLayersRef.current) map.removeLayer(group)
       landLayersRef.current.clear()
       for (const [, mk] of labelMarkersRef.current) map.removeLayer(mk)
@@ -161,24 +178,26 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       for (const land of lands) {
         const stage = stageById[land.stage_id]
         const color = stage?.color || '#3b82f6'
-        const group = L.layerGroup()
+        const group = Lm.layerGroup()
 
         const geometry = parseLandGeometry(land)
         if (geometry) {
-          const geoLayer = L.geoJSON(geometry as any, {
+          const geoLayer = Lm.geoJSON(geometry as any, {
             style: () => ({ color, fillColor: color, fillOpacity: 0.25, weight: 2 }),
             pointToLayer: (_f, latlng) =>
-              L.circleMarker(latlng, { radius: 8, color, fillColor: color, fillOpacity: 0.6 }),
+              Lm.circleMarker(latlng, { radius: 8, color, fillColor: color, fillOpacity: 0.6 }),
           })
           group.addLayer(geoLayer)
-          // Etiqueta central do polígono
+          // Etiqueta central: nome + metragem (m²) em texto branco com sombra
           const center = centroidOf(geometry)
           if (center) {
-            const mk = L.marker(center, {
-              icon: L.divIcon({
+            const m2 = fmtM2Label(land.total_area)
+            const mk = Lm.marker(center, {
+              icon: Lm.divIcon({
                 className: '',
-                html: `<div class="land-label" style="--c:${color}"><strong>${escapeHtml(land.name)}</strong><span>${escapeHtml(formatAreaLabel(land.total_area))}</span></div>`,
-                iconSize: undefined,
+                html: `<div class="land-label"><strong>${escapeHtml(land.name)}</strong>${
+                  m2 ? `<span>${m2}</span>` : ''
+                }</div>`,
               }),
               interactive: false,
               keyboard: false,
@@ -189,16 +208,16 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           // Clique no polígono abre a ficha
           geoLayer.on('click', () => onSelectLandRef.current(land))
         } else {
-          // Sem geometria: geocodifica endereço (cache local para evitar chamadas repetidas)
+          // Sem geometria: marcador geocodificado pelo endereço (cache local)
           const key = `${land.address || ''}|${land.city || ''}`
           const cached = geoCache.get(key)
           if (cached) {
-            addMarker(L, group, land, cached, color)
+            addMarker(Lm, group, land, cached, color)
           } else if (key !== '|') {
-            geocodeLand(land).then((pos) => {
+            void geocodeLand(land).then((pos) => {
               if (pos && mapRef.current) {
                 geoCache.set(key, pos)
-                addMarker(L, group, land, pos, color)
+                addMarker(Lm, group, land, pos, color)
               }
             })
           }
@@ -214,29 +233,35 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   onSelectLandRef.current = onSelectLand
 
   // ---- Desenho (Geoman) ----
-  const { layersRef: drawLayers } = useGeoman({
-    map: mapRef.current && mapReady ? mapRef.current : null,
+  const { layersRef: geomanLayers } = useGeoman({
+    map: (mapRef.current as any) && mapReady ? (mapRef.current as any) : null,
     onCreate: (info) => {
       setActiveMeasure(info.measurement)
       setSelectedDraw(info)
+      drawLayersRef.current.set(info.layerId, info)
       attachMeasureTooltip(info)
     },
     onEdit: (info) => {
       setActiveMeasure(info.measurement)
+      drawLayersRef.current.set(info.layerId, info)
       if (selectedDraw?.layerId === info.layerId) setSelectedDraw(info)
       attachMeasureTooltip(info)
     },
-    onDelete: () => {
-      setActiveMeasure(null)
-      setSelectedDraw(null)
+    onDelete: (layerId) => {
+      drawLayersRef.current.delete(layerId)
+      if (selectedDraw?.layerId === layerId) {
+        setActiveMeasure(null)
+        setSelectedDraw(null)
+      }
     },
   })
+  void geomanLayers
 
-  // Etiqueta de medida permanente sobre o desenho
-  const attachMeasureTooltip = (info: DrawLayerInfo) => {
+  // Etiqueta de medida permanente sobre o desenho (texto branco com sombra)
+  function attachMeasureTooltip(info: DrawLayerInfo) {
     const layer = info.layer as any
     if (layer?.bindTooltip && info.measurement.label) {
-      layer.unbindTooltip()
+      layer.unbindTooltip?.()
       layer.bindTooltip(info.measurement.label, {
         permanent: true,
         direction: 'center',
@@ -245,7 +270,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     }
   }
 
-  // ---- Salvar desenho ----
+  // ---- Salvar desenho como área delimitada de um terreno ----
   const [saveDialog, setSaveDialog] = useState<{ open: boolean; info: DrawLayerInfo | null }>({
     open: false,
     info: null,
@@ -253,7 +278,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   const [savingFeature, setSavingFeature] = useState(false)
 
   // O PocketBase só aceita Polygon/LineString/Point no campo geom_type
-  const normalizeGeomType = (t: string): 'Polygon' | 'LineString' | 'Point' => {
+  function normalizeGeomType(t: string): 'Polygon' | 'LineString' | 'Point' {
     if (t === 'Polygon' || t === 'LineString' || t === 'Point') return t
     if (t.startsWith('MultiPolygon')) return 'Polygon'
     if (t.startsWith('MultiLineString')) return 'LineString'
@@ -276,7 +301,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         properties: { segments: info.measurement.segments },
       })
       setSaveDialog({ open: false, info: null })
-      reloadGeo()
+      void reloadGeo()
     } catch (e: any) {
       console.error(e)
       setImportMsg(`Falha ao salvar a área delimitada: ${e?.message || e}`)
@@ -285,12 +310,13 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     }
   }
 
-  // ---- Importar arquivo ----
+  // ---- Importar arquivo (KML/KMZ/GeoJSON) ----
   const handleFileImport = async (file: File) => {
     setImporting(true)
     setImportMsg(null)
     try {
-      const parsed = await parseGeoFile(file)
+      const mod = await import('@/services/geoImportExport')
+      const parsed = await mod.parseGeoFile(file)
       if (!parsed.collection.features.length) {
         setImportMsg('Nenhum elemento geográfico encontrado no arquivo.')
         setImporting(false)
@@ -332,7 +358,6 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       setFiles((prev) => [record, ...prev])
       setFeatures((prev) => [...prev, ...created])
       setImportMsg(`${parsed.collection.features.length} elemento(s) importado(s) de ${file.name}.`)
-      // Zoom no conteúdo importado
       fitToFeatures(parsed.collection)
     } catch (e: any) {
       console.error(e)
@@ -343,27 +368,26 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   }
 
   const fitToFeatures = (fc: FeatureCollection) => {
-    const map = mapRef.current
+    const map = mapRef.current as any
     if (!map) return
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
-      const gj = L.geoJSON(fc as any)
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+      const gj = Lm.geoJSON(fc as any)
       const bounds = gj.getBounds()
       if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40] })
     })
   }
 
-  // ---- Renderizar features importadas ----
+  // ---- Renderizar features importadas (por arquivo) e áreas salvas ----
   useEffect(() => {
-    const map = mapRef.current
+    const map = mapRef.current as any
     if (!map || !mapReady) return
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
-      // Remove camadas de importação antigas
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
       for (const [, g] of importLayersRef.current) map.removeLayer(g)
       importLayersRef.current.clear()
 
-      // Agrupa features por arquivo de origem (properties.geo_file_id)
+      // Arquivos importados: agrupa features por properties.geo_file_id
       const byFile = new Map<string, GeoFeatureRecord[]>()
       for (const f of features) {
         const fileId = geoFileIdOf(f)
@@ -376,63 +400,58 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         if (!fileRec.is_visible) continue
         const list = byFile.get(fileRec.id) || []
         if (!list.length) continue
-        const group = L.layerGroup()
+        const group = Lm.layerGroup()
         for (const f of list) {
           const geom = safeParse(f.geometry)
           if (!geom) continue
-          const label = f.label || 'Elemento'
           addImportedFeature(
             map,
             { type: 'Feature', properties: {}, geometry: geom },
             {
               layerGroup: group,
-              label,
+              label: featureLabel(f),
             },
           )
         }
         group.addTo(map)
         importLayersRef.current.set(fileRec.id, group)
       }
-    })
-  }, [features, files, mapReady])
 
-  // ---- Renderizar áreas delimitadas salvas ----
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !mapReady) return
-    import('leaflet').then((Lmod) => {
-      const L = (Lmod.default ?? Lmod) as typeof L
-      // Remove apenas as áreas delimitadas antigas (source=draw/import sem arquivo)
-      for (const [key, g] of importLayersRef.current) {
-        if (key.startsWith('feat:')) {
-          map.removeLayer(g)
-          importLayersRef.current.delete(key)
-        }
-      }
+      // Áreas delimitadas salvas (sem arquivo de origem)
       for (const f of features) {
-        if (geoFileIdOf(f)) continue // já renderizadas acima (por arquivo)
+        if (geoFileIdOf(f)) continue
         const key = `feat:${f.id}`
-        if (importLayersRef.current.has(key)) continue
         const geom = safeParse(f.geometry)
         if (!geom) continue
-        const group = L.layerGroup()
-        const layer = addImportedFeature(
+        const group = Lm.layerGroup()
+        addImportedFeature(
           map,
           { type: 'Feature', properties: {}, geometry: geom },
-          { layerGroup: group, label: f.label || 'Área delimitada' },
+          {
+            layerGroup: group,
+            label: featureLabel(f),
+          },
         )
         group.addTo(map)
         importLayersRef.current.set(key, group)
       }
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [features, files, mapReady])
 
-  // ---- Ações do painel: ligar/desligar, vincular, excluir, exportar, editar/excluir feature ----
+  // Nome + metragem (m²) na etiqueta do elemento importado/desenhado
+  function featureLabel(f: GeoFeatureRecord): string {
+    const name = f.label || 'Área delimitada'
+    const m2 = f.area_sqm ? ` • ${Math.round(f.area_sqm).toLocaleString('pt-BR')} m²` : ''
+    return `${name}${m2}`
+  }
+
+  // ---- Ações do painel: ligar/desligar, vincular, excluir, exportar, editar/excluir ----
   const toggleFileVisibility = async (file: GeoFileRecord) => {
     try {
       await geoService.files.update(file.id, { is_visible: !file.is_visible })
       setFiles((prev) =>
-        prev.map((f) => (f.id === file.id ? { ...f, is_visible: !f.is_visible } : f)),
+        prev.map((f) => (f.id === file.id ? { ...f, is_visible: !file.is_visible } : f)),
       )
     } catch (e) {
       console.error(e)
@@ -458,7 +477,6 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   const deleteFile = async (file: GeoFileRecord) => {
     if (!window.confirm(`Excluir o arquivo "${file.name}" e todas as suas geometrias?`)) return
     try {
-      // Remove também as features importadas dele
       const related = features.filter((f) => geoFileIdOf(f) === file.id)
       for (const f of related) await geoService.features.delete(f.id)
       await geoService.files.delete(file.id)
@@ -500,11 +518,14 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
 
   const editFeature = (feature: GeoFeatureRecord) => {
     const geom = safeParse(feature.geometry)
-    const map = mapRef.current
+    const map = mapRef.current as any
     if (!geom || !map) return
-    const gj = (window as any).L.geoJSON(geom)
-    const b = gj.getBounds?.()
-    if (b?.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+      const gj = Lm.geoJSON(geom as any)
+      const b = gj.getBounds?.()
+      if (b?.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
+    })
   }
 
   const deleteFeature = async (feature: GeoFeatureRecord) => {
@@ -518,38 +539,21 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     }
   }
 
-  // ---- Busca de endereço ----
-  const handleSearch = async (query: string, isCoords: boolean) => {
-    const map = mapRef.current
-    if (!map) return
-    if (isCoords) {
-      const [lat, lng] = query.split(',').map((s) => parseFloat(s.trim()))
-      if (!isNaN(lat) && !isNaN(lng)) {
-        map.setView([lat, lng], 16)
-        return
-      }
-    }
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=br`
-    const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } })
-    if (!res.ok) return
-    const results = await res.json()
-    if (results.length) {
-      map.setView([parseFloat(results[0].lat), parseFloat(results[0].lon)], 15)
-    }
-  }
-
   // ---- Centralizar num terreno ----
   const focusLand = (land: Land) => {
-    const map = mapRef.current
+    const map = mapRef.current as any
     if (!map) return
     const geometry = parseLandGeometry(land)
     if (geometry) {
-      const gj = (window as any).L.geoJSON(geometry)
-      const b = gj.getBounds()
-      if (b.isValid()) {
-        map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
-        return
-      }
+      void import('leaflet').then((Lmod) => {
+        const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+        const gj = Lm.geoJSON(geometry as any)
+        const b = gj.getBounds()
+        if (b.isValid()) {
+          map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
+          return
+        }
+      })
     }
     // Marker: usa o cache de geocodificação
     const key = `${land.address || ''}|${land.city || ''}`
@@ -557,21 +561,15 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     if (pos) {
       map.setView(pos, 16)
     } else {
-      geocodeLand(land).then((p) => p && map.setView(p, 16))
+      void geocodeLand(land).then((p) => p && map.setView(pos ?? p, 16))
     }
   }
 
-  const openSaveDialog = (info: DrawLayerInfo) => {
-    setSaveDialog({ open: true, info })
-  }
-
   const startNewLandFromDraw = (info: DrawLayerInfo) => {
-    const geom = info.feature.geometry
-    // Centro aproximado do desenho (para pré-preencher coordenadas no cadastro)
-    const coords = extractCoords(geom)
+    const coords = extractCoords(info.feature.geometry)
     const center = coords ? ([coords[1], coords[0]] as [number, number]) : undefined
     onOpenNewLand({
-      geometry: geom,
+      geometry: info.feature.geometry,
       area_sqm: info.measurement.area_sqm || info.measurement.line_length_m || 0,
       perimeter_m: info.measurement.perimeter_m || info.measurement.line_length_m,
       center,
@@ -579,50 +577,54 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     })
   }
 
-  return (
-    <div className="h-full w-full flex">
-      {/* Mapa */}
-      <div className={sidebarOpen ? 'flex-1 relative' : 'flex-1 relative w-full'}>
-        <div ref={containerRef} className="absolute inset-0 z-0" />
+  const toggleFullscreen = () => {
+    const el = containerRef.current?.parentElement
+    if (!el) return
+    if (!document.fullscreenElement) {
+      void el.requestFullscreen?.()
+      setFullscreen(true)
+    } else {
+      void document.exitFullscreen?.()
+      setFullscreen(false)
+    }
+  }
 
-        {/* Barra de busca e controles */}
-        <div className="absolute top-3 left-14 right-3 z-[500] flex flex-wrap items-center gap-2 pointer-events-none">
-          <div className="pointer-events-auto flex-1 max-w-md">
-            <MapSearchBar onResult={(lat, lng) => handleSearch(`${lat},${lng}`, true)} />
+  // Deslocamento dos elementos flutuantes quando o painel está aberto (desktop)
+  const shiftClass = sidebarOpen ? 'md:left-[356px]' : 'left-3'
+
+  return (
+    <div
+      className={cn(
+        'map-shell h-full w-full relative overflow-hidden',
+        sidebarOpen && 'sidebar-open',
+      )}
+    >
+      {/* Mapa de satélite em tela cheia (fundo) */}
+      <div ref={containerRef} className="absolute inset-0 z-0" />
+
+      {/* ---- Barra superior flutuante ---- */}
+      <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-start gap-2 sm:gap-3 pointer-events-none">
+        {/* Esquerda: logo + badge Satélite HD */}
+        <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-emerald-500/50 shadow-lg shadow-black/40 shrink-0">
+          <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/60 flex items-center justify-center">
+            <Satellite className="w-3.5 h-3.5 text-emerald-400" />
           </div>
-          <div className="pointer-events-auto flex gap-1.5">
-            <button
-              onClick={() => setBaseLayer(baseLayer === 'satellite' ? 'streets' : 'satellite')}
-              className="h-9 px-3 rounded-md bg-white shadow border border-slate-200 text-xs font-medium hover:bg-slate-50"
-            >
-              {baseLayer === 'satellite' ? '🛰️ Satélite' : '🗺️ Ruas'}
-            </button>
-            <button
-              onClick={() => {
-                const el = containerRef.current?.parentElement
-                if (!el) return
-                if (!document.fullscreenElement) {
-                  el.requestFullscreen?.()
-                  setFullscreen(true)
-                } else {
-                  document.exitFullscreen?.()
-                  setFullscreen(false)
-                }
-              }}
-              className="h-9 px-3 rounded-md bg-white shadow border border-slate-200 text-xs font-medium hover:bg-slate-50"
-            >
-              {fullscreen ? '⤢ Sair da tela cheia' : '⛶ Tela cheia'}
-            </button>
-          </div>
+          <span className="text-xs sm:text-sm font-extrabold tracking-wide text-emerald-400 whitespace-nowrap">
+            SOMA IMÓVEIS
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-semibold whitespace-nowrap">
+            Satélite HD
+          </span>
         </div>
 
-        {/* Importar arquivo */}
-        <div className="absolute top-14 left-14 z-[500] flex flex-wrap gap-2 pointer-events-none">
+        {/* Centro: Subir KMZ + Marcar Nova Área */}
+        <div className="pointer-events-auto flex items-center gap-2 h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 shadow-lg shadow-black/40 shrink-0">
           <label
             className={cn(
-              'pointer-events-auto h-9 px-3 rounded-md bg-white shadow border border-slate-200 text-xs font-medium hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer',
+              'h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#04120a] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors',
               !canDraw && 'opacity-50 pointer-events-none',
             )}
+            title="Importar KML/KMZ/GeoJSON"
           >
             <input
               type="file"
@@ -630,151 +632,115 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]
-                if (f) handleFileImport(f)
+                if (f) void handleFileImport(f)
                 e.target.value = ''
               }}
             />
-            <Upload className="w-3.5 h-3.5" />
-            {importing ? 'Importando…' : 'Subir KMZ'}
+            {importing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Upload className="w-4 h-4" />
+            )}
+            <span className="whitespace-nowrap">{importing ? 'Subindo…' : 'Subir KMZ'}</span>
           </label>
+          <button
+            onClick={() => {
+              const map = mapRef.current as any
+              if (map?.pm && canDraw) {
+                map.pm.enableDraw('Polygon', { pathOptions: { color: '#10b981' } })
+              }
+            }}
+            disabled={!canDraw}
+            className={cn(
+              'h-8 px-3 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors',
+              !canDraw && 'opacity-50 cursor-not-allowed',
+            )}
+            title="Desenhar nova área no mapa (também pela toolbar à esquerda)"
+          >
+            <span className="w-4 h-4 rounded-full bg-amber-400 text-[#04120a] flex items-center justify-center shrink-0">
+              <Plus className="w-3 h-3" strokeWidth={3} />
+            </span>
+            <span className="whitespace-nowrap">Marcar Nova Área</span>
+          </button>
           {!canDraw && (
-            <span className="pointer-events-auto h-9 px-3 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-xs flex items-center">
+            <span className="hidden lg:inline-flex h-8 px-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] items-center whitespace-nowrap">
               Visualizador: somente consulta
             </span>
           )}
-          {importMsg && (
-            <div className="pointer-events-auto h-9 px-3 rounded-md bg-blue-50 border border-blue-200 text-blue-700 text-xs flex items-center max-w-md truncate">
-              {importMsg}
-            </div>
-          )}
         </div>
 
-        {/* Painel de medida do último desenho */}
-        {activeMeasure && (
-          <div className="absolute bottom-6 left-14 z-[500] bg-white/95 rounded-lg shadow-lg border border-slate-200 p-3 max-w-xs text-xs space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-700">Medidas do desenho</span>
-              <button
-                onClick={() => setActiveMeasure(null)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            {activeMeasure.area_sqm > 0 && (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Área</span>
-                  <span className="font-medium">{formatM2(activeMeasure.area_sqm)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Hectares</span>
-                  <span className="font-medium">{formatHectares(activeMeasure.area_hectares)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Perímetro</span>
-                  <span className="font-medium">{formatMeters(activeMeasure.perimeter_m)}</span>
-                </div>
-              </>
-            )}
-            {activeMeasure.line_length_m > 0 && (
-              <div className="flex justify-between">
-                <span className="text-slate-500">Distância</span>
-                <span className="font-medium">{formatMeters(activeMeasure.line_length_m)}</span>
-              </div>
-            )}
-            {activeMeasure.segments.length > 0 && (
-              <details className="pt-1">
-                <summary className="cursor-pointer text-slate-500">
-                  Segmentos ({activeMeasure.segments.length})
-                </summary>
-                <div className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
-                  {activeMeasure.segments.map((s) => (
-                    <div key={s.index} className="flex justify-between text-[10px]">
-                      <span className="text-slate-400">
-                        {s.index + 1}: {s.from[1].toFixed(6)}, {s.from[0].toFixed(6)}
-                      </span>
-                      <span>{formatMeters(s.distance_m)}</span>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-            {activeMeasure.vertices.length > 0 && (
-              <details>
-                <summary className="cursor-pointer text-slate-500">
-                  Vértices ({activeMeasure.vertices.length})
-                </summary>
-                <div className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
-                  {activeMeasure.vertices.map((v) => (
-                    <div key={v.index} className="text-[10px] text-slate-500 font-mono">
-                      {v.index + 1}: {v.lat.toFixed(6)}, {v.lng.toFixed(6)}
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-            {canDraw && selectedDraw && (
-              <div className="flex gap-1.5 pt-1 border-t border-slate-100">
-                <button
-                  onClick={() => openSaveDialog(selectedDraw)}
-                  className="flex-1 h-7 rounded bg-blue-600 text-white text-[11px] font-medium hover:bg-blue-700"
-                >
-                  Salvar
-                </button>
-                <button
-                  onClick={() => {
-                    const map = mapRef.current
-                    if (!map) return
-                    const dup = duplicateLayer(map, selectedDraw.layer)
-                    if (dup) {
-                      const m = measureFeature(dup.feature)
-                      const info: DrawLayerInfo = {
-                        layer: dup.layer,
-                        feature: dup.feature,
-                        measurement: m,
-                        layerId: (dup.layer as any)._leaflet_id,
-                      }
-                      drawLayers.current.set(info.layerId, info)
-                      attachMeasureTooltip(info)
-                      setActiveMeasure(m)
-                      setSelectedDraw(info)
-                    }
-                  }}
-                  className="flex-1 h-7 rounded border border-slate-200 text-[11px] hover:bg-slate-50"
-                >
-                  Duplicar
-                </button>
-                <button
-                  onClick={() => startNewLandFromDraw(selectedDraw)}
-                  className="flex-1 h-7 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] hover:bg-emerald-100"
-                >
-                  Novo terreno
-                </button>
-              </div>
-            )}
+        {/* Direita: Camadas de Satélite + Terrenos (N) + tela cheia */}
+        <div className="pointer-events-auto flex items-center gap-2 h-10 ml-auto">
+          <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 shadow-lg shadow-black/40">
+            <button
+              onClick={() => setBaseLayer(baseLayer === 'satellite' ? 'streets' : 'satellite')}
+              className="h-8 px-3 rounded-lg bg-white/5 border border-emerald-500/40 hover:bg-white/10 text-emerald-400 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              title="Alternar entre satélite e ruas"
+            >
+              <Layers className="w-4 h-4" />
+              <span className="hidden sm:inline">Camadas de Satélite</span>
+              <span className="sm:hidden">{baseLayer === 'satellite' ? 'Satélite' : 'Ruas'}</span>
+            </button>
           </div>
-        )}
-
-        {/* Toggle painel lateral */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="absolute top-3 right-3 z-[500] h-9 px-3 rounded-md bg-white shadow border border-slate-200 text-xs font-medium hover:bg-slate-50"
-          style={{ right: sidebarOpen ? 'calc(20rem + 12px)' : '12px' }}
-        >
-          {sidebarOpen ? 'Ocultar painel ›' : '‹ Painel'}
-        </button>
+          <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-emerald-500/40 shadow-lg shadow-black/40">
+            <button
+              onClick={() => setSidebarOpen((v) => !v)}
+              className={cn(
+                'h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap border',
+                sidebarOpen
+                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                  : 'bg-white/5 border-white/15 text-slate-100 hover:bg-white/10',
+              )}
+            >
+              <FolderOpen className="w-4 h-4" />
+              Terrenos ({totalCount})
+            </button>
+          </div>
+          <button
+            onClick={toggleFullscreen}
+            className="h-10 w-10 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center shadow-lg shadow-black/40"
+            title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          >
+            {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        </div>
       </div>
 
-      {/* Painel lateral */}
+      {/* ---- Busca de endereço (reposicionada via CSS .map-search-wrap) ---- */}
+      <div className="pointer-events-auto">
+        <MapSearchBar
+          onResult={(lat, lng) => {
+            const map = mapRef.current
+            if (map) map.setView([lat, lng], 15)
+          }}
+        />
+      </div>
+
+      {/* ---- Mensagens de importação/erros (toast escuro) ---- */}
+      {importMsg && (
+        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1000] max-w-md px-4 py-2.5 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/15 text-slate-100 text-xs shadow-xl shadow-black/50 flex items-center gap-2">
+          <span className="flex-1">{importMsg}</span>
+          <button onClick={() => setImportMsg(null)} className="text-slate-400 hover:text-white">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* ---- Painel lateral flutuante "Terrenos Demarcados" ---- */}
       {sidebarOpen && (
-        <div className="hidden md:block h-full">
+        <div
+          className={cn(
+            'absolute z-[900] bg-[#0b1220]/95 backdrop-blur border border-white/10 rounded-2xl overflow-hidden shadow-2xl shadow-black/60',
+            'inset-x-2 bottom-2 md:inset-x-auto md:top-[64px] md:bottom-3 md:left-3 md:w-[340px]',
+          )}
+        >
           <MapSidebar
             lands={lands}
             stages={stages}
             features={features}
             files={files}
             canEdit={canDraw}
+            onClose={() => setSidebarOpen(false)}
             onSelectLand={(land) => {
               focusLand(land)
               onSelectLand(land)
@@ -789,6 +755,123 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         </div>
       )}
 
+      {/* ---- Painel de medida do último desenho ---- */}
+      {activeMeasure && (
+        <div className={cn('absolute bottom-6 z-[800] transition-[left] duration-200', shiftClass)}>
+          <div className="bg-[#0b1220]/95 backdrop-blur rounded-xl shadow-xl shadow-black/50 border border-white/10 p-3 max-w-xs text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-slate-100">Medidas do desenho</span>
+              <button
+                onClick={() => setActiveMeasure(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {activeMeasure.area_sqm > 0 && (
+              <>
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">Área</span>
+                  <span className="font-medium text-slate-100">
+                    {measureFmtM2(activeMeasure.area_sqm)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">Hectares</span>
+                  <span className="font-medium text-slate-100">
+                    {measureFmtHa(activeMeasure.area_hectares)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-400">Perímetro</span>
+                  <span className="font-medium text-slate-100">
+                    {measureFmtM(activeMeasure.perimeter_m)}
+                  </span>
+                </div>
+              </>
+            )}
+            {activeMeasure.line_length_m > 0 && (
+              <div className="flex justify-between gap-4">
+                <span className="text-slate-400">Distância</span>
+                <span className="font-medium text-slate-100">
+                  {measureFmtM(activeMeasure.line_length_m)}
+                </span>
+              </div>
+            )}
+            {activeMeasure.segments.length > 0 && (
+              <details className="pt-1">
+                <summary className="cursor-pointer text-slate-400">
+                  Segmentos ({activeMeasure.segments.length})
+                </summary>
+                <div className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
+                  {activeMeasure.segments.map((s) => (
+                    <div key={s.index} className="flex justify-between text-[10px]">
+                      <span className="text-slate-500 font-mono">
+                        {s.index + 1}: {s.from[1].toFixed(6)}, {s.from[0].toFixed(6)}
+                      </span>
+                      <span className="text-slate-300">{measureFmtM(s.distance_m)}</span>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+            {activeMeasure.vertices.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-slate-400">
+                  Vértices ({activeMeasure.vertices.length})
+                </summary>
+                <div id="vertex-list" className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
+                  {activeMeasure.vertices.map((v) => (
+                    <div key={v.index} className="text-[10px] text-slate-500 font-mono">
+                      {v.index + 1}: {v.lat.toFixed(6)}, {v.lng.toFixed(6)}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+            {canDraw && selectedDraw && (
+              <div className="flex gap-1.5 pt-1 border-t border-white/10">
+                <button
+                  onClick={() => setSaveDialog({ open: true, info: selectedDraw })}
+                  className="flex-1 h-7 rounded-lg bg-emerald-500 text-[#04120a] text-[11px] font-bold hover:bg-emerald-400"
+                >
+                  Salvar
+                </button>
+                <button
+                  onClick={() => {
+                    const map = mapRef.current as any
+                    if (!map) return
+                    const dup = duplicateLayer(map, selectedDraw.layer)
+                    if (dup) {
+                      const m = measureFeature(dup.feature)
+                      const info: DrawLayerInfo = {
+                        layer: dup.layer,
+                        feature: dup.feature,
+                        measurement: m,
+                        layerId: (dup.layer as any)._leaflet_id,
+                      }
+                      drawLayersRef.current.set(info.layerId, info)
+                      attachMeasureTooltip(info)
+                      setActiveMeasure(m)
+                      setSelectedDraw(info)
+                    }
+                  }}
+                  className="flex-1 h-7 rounded-lg border border-white/15 text-slate-100 text-[11px] hover:bg-white/10"
+                >
+                  Duplicar
+                </button>
+                <button
+                  onClick={() => startNewLandFromDraw(selectedDraw)}
+                  className="flex-1 h-7 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20"
+                >
+                  Novo terreno
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Diálogo de salvar área delimitada vinculada a um terreno */}
       <SaveFeatureDialog
         open={saveDialog.open}
@@ -799,4 +882,16 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       />
     </div>
   )
+}
+
+// Formatação de medidas do painel (m², ha, metros)
+function measureFmtM2(n: number): string {
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`
+}
+function measureFmtHa(n: number): string {
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ha`
+}
+function measureFmtM(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`
+  return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m`
 }

@@ -1,6 +1,6 @@
 // Serviço para sincronizar arquivos geográficos anexados a terrenos (KML, KMZ, GeoJSON)
 // com o Mapa de Terrenos sem necessidade de re-upload manual.
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { documentsService } from '@/services/crmService'
 import { isSupportedGeoFile, parseGeoFile, type ParsedGeoFile } from '@/services/geoImportExport'
 import type { LandDocument } from '@/types/crm'

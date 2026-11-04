@@ -14,7 +14,14 @@ export interface ImportedLayerRef {
 export function addImportedFeature(
   map: L.Map,
   feature: Feature<Geometry>,
-  opts: { layerGroup?: L.LayerGroup; label?: string; style?: L.PathOptions } = {},
+  opts: {
+    layerGroup?: L.LayerGroup
+    label?: string
+    style?: L.PathOptions
+    customPopupHtml?: string
+    onPopupOpen?: () => void
+    onClick?: () => void
+  } = {},
 ): L.Layer | null {
   const geoLayer = L.geoJSON(feature as any, {
     style: opts.style || IMPORTED_STYLE,
@@ -22,7 +29,7 @@ export function addImportedFeature(
       L.marker(latlng, {
         icon: L.divIcon({
           className: 'geo-import-marker',
-          html: '<div class="geo-pin"></div>',
+          html: `<div class="geo-pin" style="${opts.style?.color ? `background:${opts.style.color}` : ''}"></div>`,
           iconSize: [14, 14],
           iconAnchor: [7, 7],
         }),
@@ -45,7 +52,26 @@ export function addImportedFeature(
       className: 'geo-label',
     })
   }
-  ;(layer as any).bindPopup?.(featureLabelHtml(feature, opts.label))
+
+  if (opts.customPopupHtml) {
+    ;(layer as any).bindPopup?.(opts.customPopupHtml, {
+      className: 'land-map-popup',
+      offset: [0, -5],
+    })
+    if (opts.onPopupOpen) {
+      ;(layer as any).on?.('popupopen', () => {
+        opts.onPopupOpen?.()
+      })
+    }
+  } else {
+    ;(layer as any).bindPopup?.(featureLabelHtml(feature, opts.label))
+  }
+
+  if (opts.onClick) {
+    ;(layer as any).on?.('click', () => {
+      opts.onClick?.()
+    })
+  }
 
   if (opts.layerGroup) {
     opts.layerGroup.addLayer(layer)

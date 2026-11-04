@@ -46,6 +46,28 @@ export interface MapLandItem {
   stage_id?: string
 }
 
+// Representa uma demarcação originada de anexo da ficha de um terreno
+export interface MapAttachedFileItem {
+  documentId: string
+  landId: string
+  landName: string
+  landCode?: string
+  stageId?: string
+  stageColor?: string
+  stageName?: string
+  fileName: string
+  fileUrl?: string
+  elementsCount: number
+  totalAreaSqm: number
+  features: Array<{
+    id: string
+    label: string
+    areaSqm: number | null
+    perimeterM: number | null
+    geometry: Geometry
+  }>
+}
+
 // Geometria desenhada no mapa repassada ao formulário de cadastro de terreno
 export interface PendingMapGeometry {
   geometry: Geometry

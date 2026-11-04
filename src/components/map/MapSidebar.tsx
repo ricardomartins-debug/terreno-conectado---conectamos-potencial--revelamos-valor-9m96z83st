@@ -32,14 +32,18 @@ import { measureFeature } from '@/lib/geoMeasure'
 import { formatArea, formatCurrency } from '@/lib/formatters'
 import { formatMeters } from '@/services/geoImportExport'
 
+import type { LandGeoAttachment } from '@/services/landGeoDocumentsService'
+
 interface MapSidebarProps {
   lands: Land[]
   stages: Stage[]
   features: GeoFeatureRecord[]
   files: GeoFileRecord[]
+  attachments?: LandGeoAttachment[]
   canEdit: boolean
   onClose: () => void
   onSelectLand: (land: Land) => void
+  onNavigateToLand?: (land: Land) => void
   onToggleFileVisibility: (file: GeoFileRecord) => void
   onLinkFile: (file: GeoFileRecord, landId: string) => void
   onDeleteFile: (file: GeoFileRecord) => void
@@ -50,7 +54,7 @@ interface MapSidebarProps {
 
 type PanelItem = {
   key: string
-  kind: 'land' | 'draw' | 'import'
+  kind: 'land' | 'draw' | 'import' | 'attachment'
   id: string
   name: string
   color: string
@@ -60,6 +64,7 @@ type PanelItem = {
   isKmz: boolean
   land?: Land
   feature?: GeoFeatureRecord
+  attachment?: LandGeoAttachment
 }
 
 // "3,43 ha (34.341,84 m²)"
@@ -74,9 +79,11 @@ export function MapSidebar({
   stages,
   features,
   files,
+  attachments = [],
   canEdit,
   onClose,
   onSelectLand,
+  onNavigateToLand,
   onToggleFileVisibility,
   onLinkFile,
   onDeleteFile,
@@ -93,7 +100,13 @@ export function MapSidebar({
     return m
   }, [stages])
 
-  // Fluxo único: terrenos do cadastro primeiro, depois desenhos/arquivos
+  const landById = useMemo(() => {
+    const m = new Map<string, Land>()
+    for (const l of lands) m.set(l.id, l)
+    return m
+  }, [lands])
+
+  // Fluxo único: terrenos do cadastro primeiro, depois anexos da ficha, depois desenhos/arquivos
   const items = useMemo<PanelItem[]>(() => {
     const fileById = new Map(files.map((f) => [f.id, f]))
     const out: PanelItem[] = []
@@ -101,6 +114,7 @@ export function MapSidebar({
     for (const land of lands) {
       const stage = stageById[land.stage_id]
       const linkedFiles = files.filter((f) => f.land_id === land.id)
+      const landAtts = attachments.filter((a) => a.landId === land.id)
       const geometry = parseLandGeometry(land)
       let areaSqm: number | null = null
       let perimeterM: number | null = null
@@ -118,6 +132,10 @@ export function MapSidebar({
           typeof land.total_area === 'string' ? parseFloat(land.total_area) : land.total_area
         if (n > 0) areaSqm = n
       }
+
+      // Origem mostrada no card do terreno: anexo da ficha ou arquivo vinculado
+      const primaryOrigin = landAtts[0] ? landAtts[0].fileName : linkedFiles[0]?.name || null
+
       out.push({
         key: `land:${land.id}`,
         kind: 'land',
@@ -126,9 +144,29 @@ export function MapSidebar({
         color: stage?.color || '#94a3b8',
         areaSqm,
         perimeterM,
-        origin: linkedFiles[0]?.name || null,
-        isKmz: linkedFiles.length > 0,
+        origin: primaryOrigin,
+        isKmz: linkedFiles.length > 0 || landAtts.length > 0,
         land,
+      })
+    }
+
+    // Demarcações originadas de anexos de ficha (KML/KMZ/GeoJSON)
+    for (const att of attachments) {
+      const land = landById.get(att.landId)
+      const stage = land?.stage_id ? stageById[land.stage_id] : undefined
+      const isExtKmz = /\.(kmz|kml)$/i.test(att.fileName)
+      out.push({
+        key: `att:${att.documentId}`,
+        kind: 'attachment',
+        id: att.documentId,
+        name: `${land?.name || 'Terreno'} — ${att.fileName}`,
+        color: stage?.color || '#3b82f6',
+        areaSqm: att.totalAreaSqm || null,
+        perimeterM: null,
+        origin: att.fileName,
+        isKmz: isExtKmz,
+        land,
+        attachment: att,
       })
     }
 
@@ -149,7 +187,7 @@ export function MapSidebar({
       })
     }
     return out
-  }, [lands, stages, features, files, stageById])
+  }, [lands, stages, features, files, attachments, stageById, landById])
 
   const totalCount = items.length
 
@@ -225,8 +263,12 @@ export function MapSidebar({
             }
             onVisualize={() => {
               if (item.kind === 'land' && item.land) onSelectLand(item.land)
+              else if (item.kind === 'attachment' && item.land) onSelectLand(item.land)
               else if (item.feature && onEditFeature) onEditFeature(item.feature)
             }}
+            onNavigateToLand={
+              item.land && onNavigateToLand ? () => onNavigateToLand(item.land!) : undefined
+            }
             onDelete={
               item.feature && onDeleteFeature ? () => onDeleteFeature(item.feature!) : undefined
             }
@@ -261,6 +303,7 @@ function PanelCard({
   expanded,
   onToggleExpand,
   onVisualize,
+  onNavigateToLand,
   onDelete,
   children,
 }: {
@@ -268,6 +311,7 @@ function PanelCard({
   expanded: boolean
   onToggleExpand?: () => void
   onVisualize: () => void
+  onNavigateToLand?: () => void
   onDelete?: () => void
   children?: React.ReactNode
 }) {
@@ -279,8 +323,8 @@ function PanelCard({
           style={{ backgroundColor: item.color }}
         />
         <button
-          onClick={onToggleExpand}
-          className={cn('flex-1 min-w-0 text-left', !onToggleExpand && 'cursor-default')}
+          onClick={onToggleExpand || onVisualize}
+          className={cn('flex-1 min-w-0 text-left', !onToggleExpand && 'cursor-pointer')}
         >
           <span className="text-sm font-semibold text-white truncate block">{item.name}</span>
         </button>
@@ -317,23 +361,39 @@ function PanelCard({
       )}
 
       {item.origin && (
-        <div className="text-[11px] text-slate-400 truncate">Origem: {item.origin}</div>
+        <div className="text-[11px] text-slate-400 truncate">
+          <span className="text-slate-500">Origem:</span>{' '}
+          <span className="text-slate-200 font-medium">{item.origin}</span>
+        </div>
       )}
 
-      <div className="flex items-center justify-between pt-1">
-        <button
-          onClick={onVisualize}
-          className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
-        >
-          <Eye className="w-4 h-4" />
-          Visualizar
-        </button>
+      <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onVisualize}
+            className="flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
+            title="Abrir ficha do terreno"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            Ficha
+          </button>
+          {onNavigateToLand && (
+            <button
+              onClick={onNavigateToLand}
+              className="flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+              title="Ir para o card no painel de terrenos"
+            >
+              <span>Card no painel</span>
+              <span className="text-[11px]">→</span>
+            </button>
+          )}
+        </div>
         {onDelete && (
           <button
             onClick={onDelete}
-            className="flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-300 transition-colors"
+            className="flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300 transition-colors"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
             Excluir
           </button>
         )}

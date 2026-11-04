@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import type { LandDocument } from '@/types/crm'
 import { documentsService } from '@/services/crmService'
 import { formatDateBr } from '@/lib/formatters'
+import { notifyLandDocumentsChanged } from '@/services/landGeoDocumentsService'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -103,6 +104,7 @@ export function LandDocumentsTab({
       }
 
       await documentsService.create(formData, user?.name || 'Ricardo Martins', landName)
+      notifyLandDocumentsChanged(landId)
       toast({
         title: 'Documento salvo',
         description: `O arquivo "${title}" foi registrado no sistema.`,
@@ -129,6 +131,7 @@ export function LandDocumentsTab({
     if (!confirm(`Deseja realmente excluir o documento "${doc.title}"?`)) return
     try {
       await documentsService.delete(doc.id, landId, doc.title, user?.name || 'Ricardo Martins')
+      notifyLandDocumentsChanged(landId)
       toast({ title: 'Documento excluído' })
       await onRefresh()
     } catch (err) {

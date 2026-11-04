@@ -39,6 +39,11 @@ import {
   safeParse,
 } from './geoHelpers'
 import { geoService } from '@/services/geoService'
+import {
+  loadGeoAttachmentsForLands,
+  type LandGeoAttachment,
+} from '@/services/landGeoDocumentsService'
+import type { MapAttachedFileItem } from '@/types/geo'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
 import '@/styles/mapTheme.css'
@@ -47,6 +52,7 @@ interface MapViewProps {
   lands: Land[]
   stages: Stage[]
   onSelectLand: (land: Land) => void
+  onNavigateToLand?: (land: Land) => void
   onOpenNewLand: (geom: PendingMapGeometry) => void
 }
 
@@ -60,7 +66,13 @@ function fmtM2Label(totalArea?: number | string | null): string {
   return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²`
 }
 
-export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewProps) {
+export function MapView({
+  lands,
+  stages,
+  onSelectLand,
+  onNavigateToLand,
+  onOpenNewLand,
+}: MapViewProps) {
   const { canEdit, isPartner } = useAuth()
   const canDraw = canEdit && !isPartner
 
@@ -76,6 +88,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   // Dados geográficos
   const [features, setFeatures] = useState<GeoFeatureRecord[]>([])
   const [files, setFiles] = useState<GeoFileRecord[]>([])
+  const [attachments, setAttachments] = useState<LandGeoAttachment[]>([])
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState<string | null>(null)
 
@@ -87,10 +100,16 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   // Camadas Leaflet
   const landLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const importLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
+  const attachedLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const labelMarkersRef = useRef<Map<string, L.Marker>>(new Map())
 
-  // Contagem exibida no botão "Terrenos (N)" e no painel (terrenos + desenhos/arquivos)
-  const totalCount = lands.length + features.length
+  const onSelectLandRef = useRef(onSelectLand)
+  onSelectLandRef.current = onSelectLand
+  const onNavigateToLandRef = useRef(onNavigateToLand)
+  onNavigateToLandRef.current = onNavigateToLand
+
+  // Contagem exibida no botão "Terrenos (N)" e no painel (terrenos + desenhos/arquivos + anexos)
+  const totalCount = lands.length + features.length + attachments.length
 
   const stageById = useMemo(() => {
     const m: Record<string, Stage> = {}
@@ -179,7 +198,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     })
   }, [baseLayer, mapReady])
 
-  // ---- Carregar geometrias e arquivos do banco ----
+  // ---- Carregar geometrias, arquivos do banco e anexos de ficha ----
   const reloadGeo = useCallback(async () => {
     try {
       const [f, fl] = await Promise.all([geoService.features.listAll(), geoService.files.listAll()])
@@ -190,9 +209,32 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     }
   }, [])
 
+  const reloadAttachments = useCallback(async () => {
+    try {
+      const landIds = lands.map((l) => l.id)
+      const list = await loadGeoAttachmentsForLands(landIds)
+      setAttachments(list)
+    } catch (e) {
+      console.error('Falha ao carregar anexos geográficos de fichas:', e)
+    }
+  }, [lands])
+
   useEffect(() => {
     void reloadGeo()
   }, [reloadGeo])
+
+  useEffect(() => {
+    void reloadAttachments()
+  }, [reloadAttachments])
+
+  // Escuta evento customizado disparado ao criar/excluir anexos na ficha
+  useEffect(() => {
+    const handler = () => {
+      void reloadAttachments()
+    }
+    window.addEventListener('land-documents-changed', handler)
+    return () => window.removeEventListener('land-documents-changed', handler)
+  }, [reloadAttachments])
 
   // ---- Renderizar terrenos no mapa ----
   useEffect(() => {
@@ -235,19 +277,94 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
             labelMarkersRef.current.set(land.id, mk)
             group.addLayer(mk)
           }
-          // Clique no polígono abre a ficha
-          geoLayer.on('click', () => onSelectLandRef.current(land))
+          // Clique no polígono abre popup com ação de ir para o card ou abrir a ficha
+          const areaStr = fmtM2Label(land.total_area)
+          const popupHtml = `
+            <div style="padding:12px 14px; min-width:210px; font-family:sans-serif;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
+                <span style="font-family:monospace; font-size:10px; font-weight:700; color:#93c5fd; background:rgba(59,130,246,0.18); padding:2px 6px; border-radius:4px; border:1px solid rgba(59,130,246,0.3);">${escapeHtml(land.code || 'TRN')}</span>
+                ${stage ? `<span style="font-size:10px; font-weight:600; color:${color};">${escapeHtml(stage.name)}</span>` : ''}
+              </div>
+              <div style="font-weight:700; font-size:13px; color:#ffffff; line-height:1.3; margin-bottom:4px;">${escapeHtml(land.name)}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-bottom:10px;">
+                ${areaStr ? `Área: <strong style="color:#e2e8f0;">${areaStr}</strong>` : ''}
+                ${land.city ? `${areaStr ? ' • ' : ''}${escapeHtml(land.city)}${land.state ? `/${escapeHtml(land.state)}` : ''}` : ''}
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <button id="btn-popup-land-card-${land.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#2563eb; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
+                  <span>Ir para o card no painel</span>
+                  <span style="font-size:12px;">→</span>
+                </button>
+                <button id="btn-popup-land-sheet-${land.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:5px 10px; font-size:11px; font-weight:500; cursor:pointer;">
+                  <span>Abrir ficha completa</span>
+                </button>
+              </div>
+            </div>
+          `
+          geoLayer.bindPopup(popupHtml, {
+            className: 'land-map-popup',
+            offset: [0, -5],
+          })
+          geoLayer.on('popupopen', () => {
+            const btnCard = document.getElementById(`btn-popup-land-card-${land.id}`)
+            if (btnCard) {
+              btnCard.onclick = (e) => {
+                e.stopPropagation()
+                map.closePopup()
+                if (onNavigateToLandRef.current) {
+                  onNavigateToLandRef.current(land)
+                } else {
+                  onSelectLandRef.current(land)
+                }
+              }
+            }
+            const btnSheet = document.getElementById(`btn-popup-land-sheet-${land.id}`)
+            if (btnSheet) {
+              btnSheet.onclick = (e) => {
+                e.stopPropagation()
+                map.closePopup()
+                onSelectLandRef.current(land)
+              }
+            }
+          })
         } else {
           // Sem geometria: marcador geocodificado pelo endereço (cache local)
           const key = `${land.address || ''}|${land.city || ''}`
           const cached = geoCache.get(key)
+          const handleOpenDetails = () => onSelectLandRef.current(land)
+          const handleNavigate = () => {
+            if (onNavigateToLandRef.current) {
+              onNavigateToLandRef.current(land)
+            } else {
+              onSelectLandRef.current(land)
+            }
+          }
+
           if (cached) {
-            addMarker(Lm, group, land, cached, color)
+            addMarker(
+              Lm,
+              group,
+              land,
+              cached,
+              color,
+              handleOpenDetails,
+              handleNavigate,
+              stage?.name,
+            )
           } else if (key !== '|') {
             void geocodeLand(land).then((pos) => {
               if (pos && mapRef.current) {
                 geoCache.set(key, pos)
-                addMarker(Lm, group, land, pos, color)
+                addMarker(
+                  Lm,
+                  group,
+                  land,
+                  pos,
+                  color,
+                  handleOpenDetails,
+                  handleNavigate,
+                  stage?.name,
+                )
               }
             })
           }
@@ -258,9 +375,6 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lands, stages, mapReady])
-
-  const onSelectLandRef = useRef(onSelectLand)
-  onSelectLandRef.current = onSelectLand
 
   // ---- Desenho (Geoman) ----
   const { layersRef: geomanLayers } = useGeoman({
@@ -465,9 +579,96 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         group.addTo(map)
         importLayersRef.current.set(key, group)
       }
+
+      // ---- Camadas de arquivos anexados às fichas de terrenos (KML/KMZ/GeoJSON) ----
+      for (const [, grp] of attachedLayersRef.current) map.removeLayer(grp)
+      attachedLayersRef.current.clear()
+
+      for (const att of attachments) {
+        const land = lands.find((l) => l.id === att.landId)
+        const stage = land?.stage_id ? stageById[land.stage_id] : undefined
+        const color = stage?.color || '#3b82f6'
+        const stageName = stage?.name || 'Sem etapa'
+        const group = Lm.layerGroup()
+
+        for (const feat of att.features) {
+          const geom = feat.geometry
+          if (!geom) continue
+
+          const featLabel = feat.label && feat.label !== 'Elemento' ? feat.label : att.fileName
+          const areaLabel = feat.areaSqm
+            ? ` • ${Math.round(feat.areaSqm).toLocaleString('pt-BR')} m²`
+            : ''
+          const fullLabel = `${featLabel}${areaLabel}`
+
+          const popupHtml = `
+            <div style="padding:12px 14px; min-width:220px; font-family:sans-serif;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
+                <span style="font-family:monospace; font-size:10px; font-weight:700; color:#93c5fd; background:rgba(59,130,246,0.18); padding:2px 6px; border-radius:4px; border:1px solid rgba(59,130,246,0.3);">${escapeHtml(land?.code || 'TRN')}</span>
+                <span style="font-size:10px; font-weight:600; color:${color};">${escapeHtml(stageName)}</span>
+              </div>
+              <div style="font-weight:700; font-size:13px; color:#ffffff; line-height:1.3; margin-bottom:2px;">${escapeHtml(land?.name || 'Terreno')}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">
+                Origem: <strong style="color:#e2e8f0;">${escapeHtml(att.fileName)}</strong>
+                ${feat.areaSqm ? `<br>Área: <strong style="color:#e2e8f0;">${Math.round(feat.areaSqm).toLocaleString('pt-BR')} m²</strong>` : ''}
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <button id="btn-popup-att-card-${att.documentId}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#2563eb; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
+                  <span>Ir para o card no painel</span>
+                  <span style="font-size:12px;">→</span>
+                </button>
+                <button id="btn-popup-att-sheet-${att.documentId}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:5px 10px; font-size:11px; font-weight:500; cursor:pointer;">
+                  <span>Abrir ficha completa</span>
+                </button>
+              </div>
+            </div>
+          `
+
+          addImportedFeature(
+            map,
+            { type: 'Feature', properties: {}, geometry: geom },
+            {
+              layerGroup: group,
+              label: fullLabel,
+              style: {
+                color,
+                fillColor: color,
+                fillOpacity: 0.28,
+                weight: 2.5,
+              },
+              customPopupHtml: popupHtml,
+              onPopupOpen: () => {
+                const btnCard = document.getElementById(`btn-popup-att-card-${att.documentId}`)
+                if (btnCard && land) {
+                  btnCard.onclick = (e) => {
+                    e.stopPropagation()
+                    map.closePopup()
+                    if (onNavigateToLandRef.current) {
+                      onNavigateToLandRef.current(land)
+                    } else {
+                      onSelectLandRef.current(land)
+                    }
+                  }
+                }
+                const btnSheet = document.getElementById(`btn-popup-att-sheet-${att.documentId}`)
+                if (btnSheet && land) {
+                  btnSheet.onclick = (e) => {
+                    e.stopPropagation()
+                    map.closePopup()
+                    onSelectLandRef.current(land)
+                  }
+                }
+              },
+            },
+          )
+        }
+
+        group.addTo(map)
+        attachedLayersRef.current.set(att.documentId, group)
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [features, files, mapReady])
+  }, [features, files, attachments, lands, stages, mapReady])
 
   // Nome + metragem (m²) na etiqueta do elemento importado/desenhado
   function featureLabel(f: GeoFeatureRecord): string {
@@ -769,11 +970,20 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
             stages={stages}
             features={features}
             files={files}
+            attachments={attachments}
             canEdit={canDraw}
             onClose={() => setSidebarOpen(false)}
             onSelectLand={(land) => {
               focusLand(land)
               onSelectLand(land)
+            }}
+            onNavigateToLand={(land) => {
+              focusLand(land)
+              if (onNavigateToLandRef.current) {
+                onNavigateToLandRef.current(land)
+              } else {
+                onSelectLand(land)
+              }
             }}
             onToggleFileVisibility={toggleFileVisibility}
             onLinkFile={linkFile}

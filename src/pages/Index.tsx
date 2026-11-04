@@ -176,6 +176,26 @@ export default function Index() {
     }
   }
 
+  // Navegar do mapa para o painel de terrenos (Kanban) e abrir a ficha destacando o card
+  const handleNavigateToLand = async (land: Land) => {
+    setCurrentTab('kanban')
+    await handleSelectLand(land)
+
+    // Rola suavemente até o elemento do card correspondente após a transição de aba
+    setTimeout(() => {
+      const el =
+        document.querySelector(`[data-land-id="${land.id}"]`) ||
+        document.querySelector(`#land-card-${land.id}`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el.classList.add('ring-2', 'ring-blue-500', 'ring-offset-2', 'transition-all')
+        setTimeout(() => {
+          el.classList.remove('ring-2', 'ring-blue-500', 'ring-offset-2')
+        }, 3000)
+      }
+    }, 150)
+  }
+
   // Gestão de Parceiros
   const handleOpenNewPartner = () => {
     setEditingPartner(null)
@@ -222,6 +242,7 @@ export default function Index() {
               lands={lands.filter((l) => !l.is_archived)}
               stages={stages}
               onSelectLand={handleSelectLand}
+              onNavigateToLand={handleNavigateToLand}
               onOpenNewLand={(geom) => {
                 setEditingLand(null)
                 setDefaultStageIdForNew(undefined)

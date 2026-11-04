@@ -126,11 +126,14 @@ export function addMarker(
   land: Land,
   position: L.LatLngExpression,
   color: string,
+  onOpenDetails?: () => void,
+  onNavigateToCard?: () => void,
+  stageName?: string,
 ): void {
   const marker = L.marker(position, {
     icon: L.divIcon({
       className: '',
-      html: `<div class="land-pin" style="--c:${color}"><span>${escapeHtml(land.code)}</span></div>`,
+      html: `<div class="land-pin" style="--c:${color}"><span>${escapeHtml(land.code || 'TRN')}</span></div>`,
       iconSize: [26, 26],
       iconAnchor: [13, 13],
     }),
@@ -139,9 +142,54 @@ export function addMarker(
     `<strong>${escapeHtml(land.name)}</strong>${formatAreaLabel(land.total_area) ? `<br>${formatAreaLabel(land.total_area)}` : ''}`,
     { direction: 'top', offset: [0, -10] },
   )
-  marker.on('click', () => {
-    // A ficha é aberta pelo callback do MapView (onSelectLandRef); aqui só sinaliza
-    ;(marker as unknown as { __landId?: string }).__landId = land.id
+
+  const areaStr = formatAreaLabel(land.total_area)
+  const popupHtml = `
+    <div style="padding:12px 14px; min-width:210px; font-family:sans-serif;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
+        <span style="font-family:monospace; font-size:10px; font-weight:700; color:#93c5fd; background:rgba(59,130,246,0.18); padding:2px 6px; border-radius:4px; border:1px solid rgba(59,130,246,0.3);">${escapeHtml(land.code || 'TRN')}</span>
+        ${stageName ? `<span style="font-size:10px; font-weight:600; color:${color};">${escapeHtml(stageName)}</span>` : ''}
+      </div>
+      <div style="font-weight:700; font-size:13px; color:#ffffff; line-height:1.3; margin-bottom:4px;">${escapeHtml(land.name)}</div>
+      <div style="font-size:11px; color:#94a3b8; margin-bottom:10px;">
+        ${areaStr ? `Área: <strong style="color:#e2e8f0;">${areaStr}</strong>` : ''}
+        ${land.city ? `${areaStr ? ' • ' : ''}${escapeHtml(land.city)}${land.state ? `/${escapeHtml(land.state)}` : ''}` : ''}
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button id="btn-popup-open-card-${land.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#2563eb; hover:background:#1d4ed8; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
+          <span>Ir para o card no painel</span>
+          <span style="font-size:12px;">→</span>
+        </button>
+        <button id="btn-popup-open-sheet-${land.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:rgba(255,255,255,0.08); color:#cbd5e1; border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:5px 10px; font-size:11px; font-weight:500; cursor:pointer;">
+          <span>Abrir ficha completa</span>
+        </button>
+      </div>
+    </div>
+  `
+
+  marker.bindPopup(popupHtml, {
+    className: 'land-map-popup',
+    offset: [0, -10],
   })
+
+  marker.on('popupopen', () => {
+    const btnCard = document.getElementById(`btn-popup-open-card-${land.id}`)
+    if (btnCard && onNavigateToCard) {
+      btnCard.onclick = (e) => {
+        e.stopPropagation()
+        marker.closePopup()
+        onNavigateToCard()
+      }
+    }
+    const btnSheet = document.getElementById(`btn-popup-open-sheet-${land.id}`)
+    if (btnSheet && onOpenDetails) {
+      btnSheet.onclick = (e) => {
+        e.stopPropagation()
+        marker.closePopup()
+        onOpenDetails()
+      }
+    }
+  })
+
   group.addLayer(marker)
 }

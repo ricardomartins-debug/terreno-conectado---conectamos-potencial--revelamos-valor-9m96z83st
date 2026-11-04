@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import type { GeoFeature, GeoFile } from '@/types/geo'
+import type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
 // Serviço do Mapa de Terrenos (Fase 1): geometrias desenhadas e arquivos
 // geográficos importados, sempre vinculados a terrenos existentes.
@@ -7,36 +7,7 @@ import type { GeoFeature, GeoFile } from '@/types/geo'
 // properties/area_sqm/perimeter_m/source e land_id/name/file/geojson/is_visible/
 // feature_count/source_format).
 
-export interface GeoFeatureRecord {
-  id: string
-  land_id: string
-  label: string
-  geom_type: 'Polygon' | 'LineString' | 'Point'
-  geometry: unknown // GeoJSON Geometry
-  properties?: Record<string, unknown>
-  area_sqm?: number
-  perimeter_m?: number
-  source?: 'draw' | 'import'
-  notes?: string
-  created_by_name?: string
-  created: string
-  updated: string
-}
-
-export interface GeoFileRecord {
-  id: string
-  land_id: string
-  name: string
-  file?: string
-  geojson: unknown // GeoJSON FeatureCollection
-  is_visible?: boolean
-  feature_count?: number
-  source_format?: 'kml' | 'kmz' | 'geojson'
-  notes?: string
-  created_by_name?: string
-  created: string
-  updated: string
-}
+export type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
 export const geoFeaturesService = {
   async list(filter = ''): Promise<GeoFeatureRecord[]> {

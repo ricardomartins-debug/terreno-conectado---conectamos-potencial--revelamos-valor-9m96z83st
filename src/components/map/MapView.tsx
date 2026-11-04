@@ -13,7 +13,7 @@ import { MapSearchBar } from './MapSearchBar'
 import { layerToFeature, duplicateLayer, type DrawLayerInfo } from './geoLayerUtils'
 import { useGeoman } from './useGeoman'
 import 'leaflet/dist/leaflet.css'
-import '@geoman-free/leaflet-geoman-free/dist/L.Geoman.css'
+import '@geoman-io/leaflet-geoman-free/dist/L.Geoman.css'
 
 interface MapViewProps {
   lands: Land[]

@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type L from 'leaflet'
 import type { Feature, Geometry } from 'geojson'
-import { measureFeature, type GeoMeasurement } from '@/lib/geoMeasure'
+import { measureFeature, circleToPolygon, type GeoMeasurement } from '@/lib/geoMeasure'
 import { layerToFeature, type DrawLayerInfo } from '@/components/map/geoLayerUtils'
+import '@geoman-io/leaflet-geoman-free/dist/L.Geoman.css'
+import '@geoman-io/leaflet-geoman-free'
 
 export function useGeoman({
   map,
@@ -49,9 +51,27 @@ export function useGeoman({
       weight: 2,
     })
 
+    // Converte círculos (Point + raio) em Polygon real para medição/armazenamento
+    const normalizeFeature = (
+      layer: any,
+      raw: Feature<Geometry> | null,
+    ): Feature<Geometry> | null => {
+      if (!raw) return null
+      if (typeof layer.getRadius === 'function' && raw.geometry.type === 'Point') {
+        const center = layer.getLatLng()
+        const poly = circleToPolygon([center.lng, center.lat], layer.getRadius())
+        return {
+          type: 'Feature',
+          properties: { ...(raw.properties || {}), radius_m: layer.getRadius() },
+          geometry: poly.geometry,
+        }
+      }
+      return raw
+    }
+
     const onCreateEnd = (e: any) => {
       const layer = e.layer
-      const feature = layerToFeature(layer)
+      const feature = normalizeFeature(layer, layerToFeature(layer))
       if (!feature) return
       const measurement = measureFeature(feature as Feature<Geometry>)
       const info: DrawLayerInfo = {
@@ -69,7 +89,7 @@ export function useGeoman({
       const layer = e.layer
       const id = (layer as any)._leaflet_id
       const existing = layersRef.current.get(id)
-      const feature = layerToFeature(layer)
+      const feature = normalizeFeature(layer, layerToFeature(layer))
       if (!feature) return
       const measurement = measureFeature(feature as Feature<Geometry>)
       if (existing) {

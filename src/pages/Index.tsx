@@ -26,6 +26,7 @@ import {
 import type { Land, Stage, LandTask, ProductOptionsSetting, PartnerRecord } from '@/types/crm'
 import type { PendingMapGeometry } from '@/types/geo'
 import { Loader2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export default function Index() {
   const { user, isLoading: authLoading, isPartner, isMaster, canEdit } = useAuth()
@@ -214,7 +215,29 @@ export default function Index() {
 
       {/* Conteúdo Principal com Barra de Rolagem */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <div className="p-4 sm:p-6 lg:p-8 max-w-[1700px] w-full mx-auto">
+        {/* Mapa em tela cheia, fora do container com padding/margem */}
+        {currentTab === 'lands_map' && (
+          <div className="flex-1 min-h-0 relative overflow-hidden">
+            <MapView
+              lands={lands.filter((l) => !l.is_archived)}
+              stages={stages}
+              onSelectLand={handleSelectLand}
+              onOpenNewLand={(geom) => {
+                setEditingLand(null)
+                setDefaultStageIdForNew(undefined)
+                setPendingMapGeometry(geom)
+                setIsFormOpen(true)
+              }}
+            />
+          </div>
+        )}
+
+        <div
+          className={cn(
+            'p-4 sm:p-6 lg:p-8 max-w-[1700px] w-full mx-auto',
+            currentTab === 'lands_map' && 'hidden',
+          )}
+        >
           {currentTab === 'kanban' && (
             <KanbanBoard
               stages={stages}
@@ -234,20 +257,6 @@ export default function Index() {
               stages={stages}
               onSelectLand={handleSelectLand}
               onOpenNewLand={canEdit ? () => handleOpenNewLand() : undefined}
-            />
-          )}
-
-          {currentTab === 'lands_map' && (
-            <MapView
-              lands={lands.filter((l) => !l.is_archived)}
-              stages={stages}
-              onSelectLand={handleSelectLand}
-              onOpenNewLand={(geom) => {
-                setEditingLand(null)
-                setDefaultStageIdForNew(undefined)
-                setPendingMapGeometry(geom)
-                setIsFormOpen(true)
-              }}
             />
           )}
 

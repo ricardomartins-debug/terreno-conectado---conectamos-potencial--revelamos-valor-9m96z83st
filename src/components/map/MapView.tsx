@@ -115,6 +115,11 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       map.addControl(Lm.control.zoom({ position: 'bottomright' }))
       mapRef.current = map
       setMapReady(true)
+      // Recalcula o tamanho após o layout assentar (evita tiles cinza/branco
+      // quando o container termina de ganhar altura)
+      map.invalidateSize()
+      requestAnimationFrame(() => map.invalidateSize())
+      setTimeout(() => map.invalidateSize(), 120)
     })
     return () => {
       cancelled = true
@@ -123,6 +128,31 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       setMapReady(false)
     }
   }, [])
+
+  // ---- Recalcular tamanho ao voltar para a aba (remount) / redimensionamento ----
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady) return
+    // Em remount, o container pode ainda não ter o tamanho final
+    map.invalidateSize()
+    const t1 = setTimeout(() => map.invalidateSize(), 60)
+    const t2 = setTimeout(() => map.invalidateSize(), 250)
+    // Alterações de viewport (sidebar colapsando, tela cheia, rotação)
+    const onResize = () => map.invalidateSize()
+    window.addEventListener('resize', onResize)
+    let ro: ResizeObserver | undefined
+    const el = map.getContainer()
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onResize)
+      ro.observe(el)
+    }
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+      window.removeEventListener('resize', onResize)
+      ro?.disconnect()
+    }
+  }, [mapReady])
 
   // ---- Troca de camada base (satélite ESRI / ruas OSM) ----
   useEffect(() => {

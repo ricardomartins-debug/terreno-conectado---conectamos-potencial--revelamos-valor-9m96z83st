@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T06:19:49.514Z",
+  "generatedAt": "2026-11-04T06:49:53.386Z",
   "collections": [
     {
       "name": "users",
@@ -1377,6 +1377,222 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_geo_files_land ON geo_files (land_id)"]
+    },
+    {
+      "name": "developments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "view": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "builder",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "developer",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "city",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "neighborhood",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "zip_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lat",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lng",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "stage",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["lancamento", "em_obras", "pronto", "futuro_lancamento"]
+        },
+        {
+          "name": "launch_year",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delivery_date",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "website_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_developments_city ON developments (city)",
+        "CREATE INDEX idx_developments_neighborhood ON developments (neighborhood)",
+        "CREATE INDEX idx_developments_stage ON developments (stage)"
+      ]
+    },
+    {
+      "name": "development_sales_tables",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "view": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "development_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "developments"
+        },
+        {
+          "name": "version_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "reference_date",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "source_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["manual", "import_csv", "import_excel"]
+        },
+        {
+          "name": "source_file_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "units_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "units_data",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sales_tables_dev ON development_sales_tables (development_id)",
+        "CREATE INDEX idx_sales_tables_date ON development_sales_tables (reference_date)"
+      ]
     }
   ]
 }

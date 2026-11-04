@@ -1,0 +1,548 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Building2,
+  Plus,
+  FileSpreadsheet,
+  MapPin,
+  TrendingUp,
+  Search,
+  Filter,
+  ExternalLink,
+  Edit,
+  Trash2,
+  Layers,
+  Calendar,
+  AlertCircle,
+} from 'lucide-react'
+import type { Development, DevelopmentSalesTable, DevelopmentStage } from '@/types/market'
+import { developmentsService, developmentSalesTablesService } from '@/services/developmentService'
+import { DevelopmentModal } from '@/components/market/DevelopmentModal'
+import { SalesTableManagerModal } from '@/components/market/SalesTableManagerModal'
+import { MarketAnalysisPanel } from '@/components/market/MarketAnalysisPanel'
+import { toast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
+
+interface MarketIntelligenceViewProps {
+  onOpenMapWithCoordinates?: (lat: number, lng: number, name: string) => void
+  onNavigateToMap?: () => void
+}
+
+const STAGE_LABELS: Record<DevelopmentStage, { label: string; color: string }> = {
+  futuro_lancamento: {
+    label: 'Futuro Lançamento',
+    color: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300',
+  },
+  lancamento: {
+    label: 'Lançamento',
+    color: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+  },
+  em_obras: {
+    label: 'Em Obras',
+    color: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  },
+  pronto: {
+    label: 'Pronto p/ Morar',
+    color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+}
+
+export function MarketIntelligenceView({
+  onOpenMapWithCoordinates,
+  onNavigateToMap,
+}: MarketIntelligenceViewProps) {
+  const { user } = useAuth()
+
+  // Permissões: role 'consulta' (Visualizador) só consulta; Parceiro não acessa
+  const canEdit = user?.role !== 'consulta' && user?.role !== 'parceiro'
+
+  const [activeTab, setActiveTab] = useState<'developments' | 'analysis'>('developments')
+  const [developments, setDevelopments] = useState<Development[]>([])
+  const [salesTables, setSalesTables] = useState<DevelopmentSalesTable[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Filtros da listagem de empreendimentos
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedCity, setSelectedCity] = useState<string>('all')
+  const [selectedStage, setSelectedStage] = useState<string>('all')
+
+  // Modais
+  const [devModalOpen, setDevModalOpen] = useState(false)
+  const [selectedDevForEdit, setSelectedDevForEdit] = useState<Development | null>(null)
+
+  const [tableModalOpen, setTableModalOpen] = useState(false)
+  const [selectedDevForTables, setSelectedDevForTables] = useState<Development | null>(null)
+
+  // Categorias padrão do CRM Soma Imóveis
+  const defaultCategories = useMemo(
+    () => [
+      'MCMV Faixa 1',
+      'MCMV Faixa 2',
+      'MCMV Faixa 3',
+      'SBPE Econômico',
+      'Médio Padrão',
+      'Alto Padrão',
+      'Loteamento Aberto',
+      'Loteamento Fechado',
+      'Comercial',
+    ],
+    [],
+  )
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [devs, tables] = await Promise.all([
+        developmentsService.listAll(),
+        developmentSalesTablesService.getAllTables(),
+      ])
+      setDevelopments(devs)
+      setSalesTables(tables)
+    } catch {
+      toast({
+        title: 'Erro ao carregar inteligência de mercado',
+        description: 'Não foi possível carregar os dados do servidor.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  // Cidades únicas
+  const cities = useMemo(() => {
+    const set = new Set<string>()
+    developments.forEach((d) => {
+      if (d.city?.trim()) set.add(d.city.trim())
+    })
+    return Array.from(set).sort()
+  }, [developments])
+
+  // Filtragem da lista de empreendimentos
+  const filteredDevelopments = useMemo(() => {
+    return developments.filter((dev) => {
+      if (selectedCity !== 'all' && dev.city?.toLowerCase() !== selectedCity.toLowerCase()) {
+        return false
+      }
+      if (selectedStage !== 'all' && dev.stage !== selectedStage) {
+        return false
+      }
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase()
+        const match =
+          dev.name?.toLowerCase().includes(q) ||
+          dev.builder?.toLowerCase().includes(q) ||
+          dev.developer?.toLowerCase().includes(q) ||
+          dev.neighborhood?.toLowerCase().includes(q) ||
+          dev.city?.toLowerCase().includes(q)
+        if (!match) return false
+      }
+      return true
+    })
+  }, [developments, selectedCity, selectedStage, searchTerm])
+
+  // Map de tabelas por empreendimento
+  const tablesByDevId = useMemo(() => {
+    const map = new Map<string, DevelopmentSalesTable[]>()
+    salesTables.forEach((t) => {
+      const list = map.get(t.development_id) || []
+      list.push(t)
+      map.set(t.development_id, list)
+    })
+    return map
+  }, [salesTables])
+
+  // Salvar empreendimento (novo ou edição)
+  const handleSaveDevelopment = async (data: Partial<Development>) => {
+    if (selectedDevForEdit) {
+      const updated = await developmentsService.update(selectedDevForEdit.id, data)
+      setDevelopments((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+      toast({ title: 'Empreendimento atualizado com sucesso!' })
+    } else {
+      const created = await developmentsService.create(data)
+      setDevelopments((prev) => [created, ...prev])
+      toast({ title: 'Empreendimento cadastrado com sucesso!' })
+    }
+  }
+
+  // Excluir empreendimento
+  const handleDeleteDevelopment = async (id: string, name: string) => {
+    if (
+      !confirm(
+        `Tem certeza que deseja excluir o empreendimento "${name}" e todas as suas tabelas de vendas?`,
+      )
+    ) {
+      return
+    }
+    const ok = await developmentsService.delete(id)
+    if (ok) {
+      setDevelopments((prev) => prev.filter((d) => d.id !== id))
+      setSalesTables((prev) => prev.filter((t) => t.development_id !== id))
+      toast({ title: 'Empreendimento excluído com sucesso.' })
+    } else {
+      toast({ title: 'Falha ao excluir empreendimento.', variant: 'destructive' })
+    }
+  }
+
+  // Salvar nova versão de tabela de vendas
+  const handleSaveNewTableVersion = async (data: Partial<DevelopmentSalesTable>) => {
+    const created = await developmentSalesTablesService.create(data)
+    setSalesTables((prev) => [created, ...prev])
+    return created
+  }
+
+  // Excluir versão de tabela
+  const handleDeleteTableVersion = async (id: string) => {
+    const ok = await developmentSalesTablesService.delete(id)
+    if (ok) {
+      setSalesTables((prev) => prev.filter((t) => t.id !== id))
+      toast({ title: 'Versão da tabela excluída.' })
+    }
+    return ok
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Cabeçalho Superior da Página */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
+            <Building2 className="w-7 h-7 text-indigo-600" />
+            Inteligência de Mercado
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Pesquisa imobiliária, tabelas de vendas por produto e análise de preços por metro
+            quadrado da região.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {onNavigateToMap && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onNavigateToMap}
+              className="gap-1.5 text-xs"
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+              Ver no Mapa de Terrenos
+            </Button>
+          )}
+
+          {canEdit && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setSelectedDevForEdit(null)
+                setDevModalOpen(true)
+              }}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 text-xs"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Empreendimento
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Seletor de Modo: Empreendimentos vs Análise de Valores Médios */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('developments')}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+            activeTab === 'developments'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Empreendimentos Cadastrados ({developments.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('analysis')}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+            activeTab === 'analysis'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <TrendingUp className="w-4 h-4" />
+          <span>Análise de Valor Médio por Região</span>
+        </button>
+      </div>
+
+      {/* Conteúdo Aba 1: Lista e Gestão de Empreendimentos */}
+      {activeTab === 'developments' && (
+        <div className="space-y-4">
+          {/* Barra de Filtros */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-3 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+            <div className="sm:col-span-2 relative">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar por nome, construtora, bairro ou cidade..."
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
+
+            <Select value={selectedCity} onValueChange={setSelectedCity}>
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue placeholder="Todas as cidades" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as Cidades ({cities.length})</SelectItem>
+                {cities.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={selectedStage} onValueChange={setSelectedStage}>
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue placeholder="Todos os estágios" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os Estágios</SelectItem>
+                <SelectItem value="futuro_lancamento">Futuro Lançamento</SelectItem>
+                <SelectItem value="lancamento">Lançamento</SelectItem>
+                <SelectItem value="em_obras">Em Obras</SelectItem>
+                <SelectItem value="pronto">Pronto para Morar</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tabela de Empreendimentos */}
+          <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
+                  <TableRow>
+                    <TableHead className="w-[240px] text-xs">Empreendimento</TableHead>
+                    <TableHead className="w-[180px] text-xs">Construtora / Incorp.</TableHead>
+                    <TableHead className="w-[180px] text-xs">Localização</TableHead>
+                    <TableHead className="w-[130px] text-xs">Estágio</TableHead>
+                    <TableHead className="w-[140px] text-xs">Tabela de Vendas</TableHead>
+                    <TableHead className="w-[120px] text-xs">Mapa</TableHead>
+                    <TableHead className="w-[100px] text-xs text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
+                        Carregando empreendimentos...
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredDevelopments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
+                        Nenhum empreendimento encontrado para os filtros selecionados.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredDevelopments.map((dev) => {
+                      const devTables = tablesByDevId.get(dev.id) || []
+                      const latestTable = devTables[0]
+                      const stageCfg = STAGE_LABELS[dev.stage] || STAGE_LABELS.lancamento
+
+                      return (
+                        <TableRow
+                          key={dev.id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        >
+                          {/* Nome */}
+                          <TableCell className="font-semibold text-slate-900 dark:text-slate-100">
+                            <div>{dev.name}</div>
+                            {dev.launch_year && (
+                              <span className="text-[11px] text-slate-400 font-normal">
+                                Ano: {dev.launch_year}
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Construtora */}
+                          <TableCell className="text-xs text-slate-600 dark:text-slate-400">
+                            <div>{dev.builder || '-'}</div>
+                            {dev.developer && dev.developer !== dev.builder && (
+                              <div className="text-[10px] text-slate-400">
+                                Inc.: {dev.developer}
+                              </div>
+                            )}
+                          </TableCell>
+
+                          {/* Localização */}
+                          <TableCell className="text-xs">
+                            <div className="font-medium text-slate-800 dark:text-slate-200">
+                              {dev.city} - {dev.state || 'SP'}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {dev.neighborhood || dev.address || '-'}
+                            </div>
+                          </TableCell>
+
+                          {/* Estágio */}
+                          <TableCell>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${stageCfg.color}`}
+                            >
+                              {stageCfg.label}
+                            </span>
+                          </TableCell>
+
+                          {/* Tabelas de Vendas */}
+                          <TableCell>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedDevForTables(dev)
+                                setTableModalOpen(true)
+                              }}
+                              className="h-7 text-xs gap-1.5 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300"
+                            >
+                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                              {devTables.length > 0 ? (
+                                <span>{devTables.length} versão(ões)</span>
+                              ) : (
+                                <span>+ Inserir Tabela</span>
+                              )}
+                            </Button>
+                            {latestTable && (
+                              <div className="text-[10px] text-slate-400 mt-1">
+                                Última: {latestTable.reference_date} (
+                                {latestTable.units_count ||
+                                  (latestTable.units_data ? latestTable.units_data.length : 0)}{' '}
+                                un)
+                              </div>
+                            )}
+                          </TableCell>
+
+                          {/* Mapa */}
+                          <TableCell>
+                            {dev.lat && dev.lng ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  if (onOpenMapWithCoordinates && dev.lat && dev.lng) {
+                                    onOpenMapWithCoordinates(dev.lat, dev.lng, dev.name)
+                                  }
+                                }}
+                                className="h-7 text-xs gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 p-1"
+                                title={`Lat: ${dev.lat}, Lng: ${dev.lng}`}
+                              >
+                                <MapPin className="w-3.5 h-3.5" />
+                                <span className="text-[11px]">Ver no Mapa</span>
+                              </Button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 italic">Sem coords</span>
+                            )}
+                          </TableCell>
+
+                          {/* Ações */}
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDevForEdit(dev)
+                                  setDevModalOpen(true)
+                                }}
+                                className="p-1.5 text-slate-500 hover:text-indigo-600 transition-colors"
+                                title={canEdit ? 'Editar dados' : 'Visualizar ficha'}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDevelopment(dev.id, dev.name)}
+                                  className="p-1.5 text-slate-400 hover:text-red-600 transition-colors"
+                                  title="Excluir empreendimento"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Conteúdo Aba 2: Painel de Análise de Preços Médios da Região */}
+      {activeTab === 'analysis' && (
+        <MarketAnalysisPanel
+          developments={developments}
+          salesTables={salesTables}
+          availableCategories={defaultCategories}
+        />
+      )}
+
+      {/* Modal de Cadastro/Edição de Empreendimento */}
+      <DevelopmentModal
+        open={devModalOpen}
+        onOpenChange={setDevModalOpen}
+        development={selectedDevForEdit}
+        onSave={handleSaveDevelopment}
+        onOpenMapWithCoordinates={onOpenMapWithCoordinates}
+      />
+
+      {/* Modal de Gestão de Tabelas de Vendas */}
+      {selectedDevForTables && (
+        <SalesTableManagerModal
+          open={tableModalOpen}
+          onOpenChange={(val) => {
+            setTableModalOpen(val)
+            if (!val) setSelectedDevForTables(null)
+          }}
+          development={selectedDevForTables}
+          tables={tablesByDevId.get(selectedDevForTables.id) || []}
+          onSaveNewVersion={handleSaveNewTableVersion}
+          onDeleteVersion={handleDeleteTableVersion}
+          categories={defaultCategories}
+          canEdit={canEdit}
+        />
+      )}
+    </div>
+  )
+}

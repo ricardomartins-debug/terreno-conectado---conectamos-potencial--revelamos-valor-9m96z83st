@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge'
 export type NavTab =
   | 'kanban'
   | 'lands_map'
+  | 'market_intelligence'
   | 'all_lands'
   | 'table'
   | 'dashboard'
@@ -70,6 +71,12 @@ export function AppSidebar({
       id: 'lands_map' as NavTab,
       label: 'Mapa de Terrenos',
       icon: Map,
+    },
+    {
+      id: 'market_intelligence' as NavTab,
+      label: 'Inteligência de Mercado',
+      icon: Building2,
+      hideForPartner: true,
     },
     {
       id: 'all_lands' as NavTab,

@@ -7,6 +7,7 @@ import { LandFormModal } from '@/components/lands/LandFormModal'
 import { LandDetailsSheet } from '@/components/lands/LandDetailsSheet'
 import { DashboardView } from '@/components/views/DashboardView'
 import { TableView } from '@/components/views/TableView'
+import { MarketIntelligenceView } from '@/components/views/MarketIntelligenceView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { OwnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
 import { EmailHistoryView } from '@/components/views/EmailHistoryView'
@@ -82,6 +83,13 @@ export default function Index() {
     setEmailTargetLand(land)
     setIsSendEmailModalOpen(true)
   }
+
+  // Coordenadas pendentes para o mapa (ao clicar em "Ver no mapa" a partir da Inteligência de Mercado)
+  const [targetMapLocation, setTargetMapLocation] = useState<{
+    lat: number
+    lng: number
+    name: string
+  } | null>(null)
 
   // Carregar dados centrais
   const loadInitialData = useCallback(async () => {
@@ -249,6 +257,9 @@ export default function Index() {
                 setPendingMapGeometry(geom)
                 setIsFormOpen(true)
               }}
+              onSelectDevelopment={() => {
+                setCurrentTab('market_intelligence')
+              }}
             />
           </div>
         )}
@@ -259,6 +270,18 @@ export default function Index() {
             currentTab === 'lands_map' && 'hidden',
           )}
         >
+          {currentTab === 'market_intelligence' && !isPartner && (
+            <MarketIntelligenceView
+              onOpenMapWithCoordinates={(lat, lng, name) => {
+                setTargetMapLocation({ lat, lng, name })
+                setCurrentTab('lands_map')
+              }}
+              onNavigateToMap={() => {
+                setCurrentTab('lands_map')
+              }}
+            />
+          )}
+
           {currentTab === 'kanban' && (
             <KanbanBoard
               stages={stages}

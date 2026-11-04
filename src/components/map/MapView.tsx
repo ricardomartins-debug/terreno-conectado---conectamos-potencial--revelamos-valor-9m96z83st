@@ -44,6 +44,9 @@ import {
   type LandGeoAttachment,
 } from '@/services/landGeoDocumentsService'
 import type { MapAttachedFileItem } from '@/types/geo'
+import type { Development, DevelopmentSalesTable } from '@/types/market'
+import { developmentsService, developmentSalesTablesService } from '@/services/developmentService'
+import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
 import '@/styles/mapTheme.css'
@@ -54,6 +57,7 @@ interface MapViewProps {
   onSelectLand: (land: Land) => void
   onNavigateToLand?: (land: Land) => void
   onOpenNewLand: (geom: PendingMapGeometry) => void
+  onSelectDevelopment?: (dev: Development) => void
 }
 
 const DEFAULT_CENTER: [number, number] = [-15.7942, -47.8822] // Brasília
@@ -72,6 +76,7 @@ export function MapView({
   onSelectLand,
   onNavigateToLand,
   onOpenNewLand,
+  onSelectDevelopment,
 }: MapViewProps) {
   const { canEdit, isPartner } = useAuth()
   const canDraw = canEdit && !isPartner
@@ -102,6 +107,13 @@ export function MapView({
   const importLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const attachedLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const labelMarkersRef = useRef<Map<string, L.Marker>>(new Map())
+  const devMarkersRef = useRef<Map<string, L.Marker>>(new Map())
+
+  // Inteligência de Mercado / Empreendimentos no Mapa
+  const [marketDevelopments, setMarketDevelopments] = useState<Development[]>([])
+  const [marketTables, setMarketTables] = useState<DevelopmentSalesTable[]>([])
+  const [showDevelopments, setShowDevelopments] = useState(true)
+  const [selectedDevCategory, setSelectedDevCategory] = useState<string>('all')
 
   const onSelectLandRef = useRef(onSelectLand)
   onSelectLandRef.current = onSelectLand
@@ -232,6 +244,23 @@ export function MapView({
   useEffect(() => {
     void reloadAttachments()
   }, [reloadAttachments])
+
+  // Carrega empreendimentos e tabelas de vendas para plotagem de inteligência de mercado
+  useEffect(() => {
+    let active = true
+    void Promise.all([developmentsService.listAll(), developmentSalesTablesService.listAll()])
+      .then(([devs, tables]) => {
+        if (!active) return
+        setMarketDevelopments(devs)
+        setMarketTables(tables)
+      })
+      .catch((err) => {
+        console.warn('Não foi possível carregar empreendimentos no mapa:', err)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Escuta evento customizado disparado ao criar/excluir anexos na ficha
   useEffect(() => {
@@ -685,6 +714,180 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [features, files, attachments, lands, stages, mapReady])
 
+  // Mapa de categorias por empreendimento para filtragem
+  const devCategoriesMap = useMemo(() => {
+    const map = new Map<string, Set<string>>()
+    marketTables.forEach((t) => {
+      const set = map.get(t.development_id) || new Set<string>()
+      t.units_data?.forEach((u) => {
+        if (u.category?.trim()) set.add(u.category.trim())
+      })
+      map.set(t.development_id, set)
+    })
+    return map
+  }, [marketTables])
+
+  // Todas as categorias presentes em empreendimentos
+  const allDevCategories = useMemo(() => {
+    const set = new Set<string>()
+    marketTables.forEach((t) => {
+      t.units_data?.forEach((u) => {
+        if (u.category?.trim()) set.add(u.category.trim())
+      })
+    })
+    return Array.from(set).sort()
+  }, [marketTables])
+
+  // ---- Renderizar marcadores de Empreendimentos (Inteligência de Mercado) ----
+  useEffect(() => {
+    const map = mapRef.current as any as import('leaflet').Map | null
+    if (!map || !mapReady) return
+
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+
+      // Remove marcadores anteriores de empreendimentos
+      for (const [, mk] of devMarkersRef.current) {
+        map.removeLayer(mk)
+      }
+      devMarkersRef.current.clear()
+
+      if (!showDevelopments) return
+
+      // Filtra por categoria caso uma tenha sido selecionada
+      const filteredDevs = marketDevelopments.filter((d) => {
+        if (!d.lat || !d.lng) return false
+        if (selectedDevCategory === 'all') return true
+        const cats = devCategoriesMap.get(d.id)
+        return cats?.has(selectedDevCategory) ?? false
+      })
+
+      for (const dev of filteredDevs) {
+        if (!dev.lat || !dev.lng) continue
+
+        // Ícone customizado de empreendimento: pin índigo/roxo com ícone de prédio
+        const devIcon = Lm.divIcon({
+          className: 'dev-marker-icon',
+          iconSize: [36, 42],
+          iconAnchor: [18, 42],
+          popupAnchor: [0, -38],
+          html: `
+            <div style="position:relative; width:36px; height:42px; display:flex; flex-direction:column; align-items:center; cursor:pointer;">
+              <div style="width:34px; height:34px; border-radius:50%; background:#4f46e5; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+                  <line x1="9" y1="22" x2="9" y2="22.01"></line>
+                  <line x1="15" y1="22" x2="15" y2="22.01"></line>
+                  <line x1="8" y1="6" x2="8" y2="6.01"></line>
+                  <line x1="12" y1="6" x2="12" y2="6.01"></line>
+                  <line x1="16" y1="6" x2="16" y2="6.01"></line>
+                  <line x1="8" y1="10" x2="8" y2="10.01"></line>
+                  <line x1="12" y1="10" x2="12" y2="10.01"></line>
+                  <line x1="16" y1="10" x2="16" y2="10.01"></line>
+                  <line x1="8" y1="14" x2="8" y2="14.01"></line>
+                  <line x1="12" y1="14" x2="12" y2="14.01"></line>
+                  <line x1="16" y1="14" x2="16" y2="14.01"></line>
+                </svg>
+              </div>
+              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid #4f46e5; margin-top:-2px;"></div>
+            </div>
+          `,
+        })
+
+        const marker = Lm.marker([dev.lat, dev.lng], { icon: devIcon })
+
+        // Dados da última tabela de vendas
+        const devTables = marketTables.filter((t) => t.development_id === dev.id)
+        const latestTable = devTables[0]
+        const unitCount = latestTable?.units_count || latestTable?.units_data?.length || 0
+
+        const stageLabelMap: Record<string, string> = {
+          futuro_lancamento: 'Futuro Lançamento',
+          lancamento: 'Lançamento',
+          em_obras: 'Em Obras',
+          pronto: 'Pronto p/ Morar',
+        }
+        const stageName = stageLabelMap[dev.stage] || 'Lançamento'
+
+        const cats = Array.from(devCategoriesMap.get(dev.id) || [])
+
+        const popupHtml = `
+          <div style="padding:12px 14px; min-width:230px; font-family:sans-serif; background:#0f172a; color:#ffffff; border-radius:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
+              <span style="font-family:monospace; font-size:10px; font-weight:700; color:#c7d2fe; background:rgba(99,102,241,0.2); padding:2px 6px; border-radius:4px; border:1px solid rgba(99,102,241,0.4);">
+                EMPREENDIMENTO
+              </span>
+              <span style="font-size:10px; font-weight:600; color:#a5b4fc;">${escapeHtml(stageName)}</span>
+            </div>
+            <div style="font-weight:700; font-size:14px; color:#ffffff; line-height:1.3; margin-bottom:3px;">
+              ${escapeHtml(dev.name)}
+            </div>
+            <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">
+              ${dev.builder ? `Construtora: <strong style="color:#e2e8f0;">${escapeHtml(dev.builder)}</strong><br>` : ''}
+              ${dev.neighborhood ? `${escapeHtml(dev.neighborhood)}, ` : ''}${escapeHtml(dev.city || '')}
+            </div>
+            ${
+              cats.length > 0
+                ? `<div style="font-size:10px; color:#c7d2fe; margin-bottom:6px; background:rgba(99,102,241,0.12); padding:3px 6px; border-radius:4px;">
+                    Cat: ${escapeHtml(cats.slice(0, 2).join(', '))}${cats.length > 2 ? '…' : ''}
+                  </div>`
+                : ''
+            }
+            <div style="font-size:11px; color:#cbd5e1; margin-bottom:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">
+              ${latestTable ? `Tabela: <strong style="color:#a7f3d0;">${latestTable.reference_date}</strong> (${unitCount} un.)` : '<span style="color:#94a3b8; font-style:italic;">Sem tabela inserida</span>'}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button id="btn-popup-dev-intel-${dev.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#4f46e5; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
+                <span>Ver Inteligência de Mercado</span>
+                <span style="font-size:12px;">→</span>
+              </button>
+            </div>
+          </div>
+        `
+
+        marker.bindPopup(popupHtml, {
+          className: 'land-map-popup',
+          offset: [0, -32],
+        })
+
+        marker.on('popupopen', () => {
+          const btn = document.getElementById(`btn-popup-dev-intel-${dev.id}`)
+          if (btn && onSelectDevelopment) {
+            btn.onclick = (e) => {
+              e.stopPropagation()
+              map.closePopup()
+              onSelectDevelopment(dev)
+            }
+          }
+        })
+
+        marker.addTo(map)
+        devMarkersRef.current.set(dev.id, marker)
+      }
+    })
+  }, [
+    marketDevelopments,
+    marketTables,
+    showDevelopments,
+    selectedDevCategory,
+    devCategoriesMap,
+    mapReady,
+    onSelectDevelopment,
+  ])
+
+  // Centraliza o mapa em um empreendimento específico
+  const focusDevelopment = (dev: Development) => {
+    if (!dev.lat || !dev.lng) return
+    const map = mapRef.current
+    if (map) {
+      map.setView([dev.lat, dev.lng], 16)
+      const mk = devMarkersRef.current.get(dev.id)
+      if (mk) {
+        setTimeout(() => mk.openPopup(), 200)
+      }
+    }
+  }
+
   // Nome + metragem (m²) na etiqueta do elemento importado/desenhado
   function featureLabel(f: GeoFeatureRecord): string {
     const name = f.label || 'Área delimitada'
@@ -917,6 +1120,17 @@ export function MapView({
 
         {/* Direita: Camadas de Satélite + Terrenos (N) + tela cheia */}
         <div className="pointer-events-auto flex items-center gap-2 h-10 ml-auto">
+          {/* Controle da Camada de Empreendimentos (Inteligência de Mercado) */}
+          <DevelopmentsMapLayerControl
+            developments={marketDevelopments}
+            visible={showDevelopments}
+            onToggleVisible={() => setShowDevelopments((v) => !v)}
+            selectedCategory={selectedDevCategory}
+            onSelectCategory={setSelectedDevCategory}
+            availableCategories={allDevCategories}
+            onFocusDevelopment={focusDevelopment}
+          />
+
           <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 shadow-lg shadow-black/40">
             <button
               onClick={() => setBaseLayer(baseLayer === 'satellite' ? 'streets' : 'satellite')}

@@ -153,6 +153,12 @@ export interface Land {
   pending_issues?: string
   has_pending_documents?: boolean
 
+  // Mapa de Terrenos (Fase 1)
+  cadastro_origem?: string
+  map_lat?: number
+  map_lng?: number
+  geometry?: unknown // GeoJSON Geometry (objeto ou string JSON) — polígono do terreno
+
   created: string
   updated: string
 }

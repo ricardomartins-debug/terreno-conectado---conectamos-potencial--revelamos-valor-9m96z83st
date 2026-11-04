@@ -4,22 +4,35 @@ import type L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { useAuth } from '@/contexts/AuthContext'
 import type { Land, Stage } from '@/types/crm'
-import type { GeoFeatureRecord, GeoFileRecord, PendingGeometry } from '@/types/geo'
-import { geoService } from '@/services/geoService'
-import { parseGeoFile, toKml, downloadKml } from '@/services/geoImportExport'
-import { formatM2, formatHectares, formatMeters, measureFeature } from '@/lib/geoMeasure'
+import type { GeoFeatureRecord, GeoFileRecord, PendingMapGeometry } from '@/types/geo'
+import type { GeoMeasurement } from '@/lib/geoMeasure'
+import {
+  parseGeoFile,
+  exportToKml,
+  totalAreaSqm,
+  formatM2,
+  formatHectares,
+  formatMeters,
+} from '@/services/geoImportExport'
+import { measureFeature } from '@/lib/geoMeasure'
+import { cn } from '@/lib/utils'
+import { Upload, X } from 'lucide-react'
 import { MapSidebar } from './MapSidebar'
+import { addImportedFeature } from './geoLayers'
 import { MapSearchBar } from './MapSearchBar'
 import { layerToFeature, duplicateLayer, type DrawLayerInfo } from './geoLayerUtils'
 import { useGeoman } from './useGeoman'
+import { SaveFeatureDialog } from './MeasurePanel'
+import { geoFileIdOf, safeParse } from './geoHelpers'
+import { geoService } from '@/services/geoService'
 import 'leaflet/dist/leaflet.css'
-import '@geoman-io/leaflet-geoman-free/dist/L.Geoman.css'
+import '@/styles/geoman.css'
 
 interface MapViewProps {
   lands: Land[]
   stages: Stage[]
   onSelectLand: (land: Land) => void
-  onOpenNewLand: (geom: PendingGeometry) => void
+  onOpenNewLand: (geom: PendingMapGeometry) => void
 }
 
 const DEFAULT_CENTER: L.LatLngExpression = [-15.7942, -47.8822] // Brasília
@@ -227,25 +240,38 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
     open: false,
     info: null,
   })
+  const [savingFeature, setSavingFeature] = useState(false)
+
+  // O PocketBase só aceita Polygon/LineString/Point no campo geom_type
+  const normalizeGeomType = (t: string): 'Polygon' | 'LineString' | 'Point' => {
+    if (t === 'Polygon' || t === 'LineString' || t === 'Point') return t
+    if (t.startsWith('MultiPolygon')) return 'Polygon'
+    if (t.startsWith('MultiLineString')) return 'LineString'
+    return 'Point'
+  }
 
   const handleSaveAsFeature = async (landId: string, label: string) => {
     const info = saveDialog.info
     if (!info || !landId) return
     try {
+      setSavingFeature(true)
       await geoService.features.create({
         land_id: landId,
-        geom_type: info.feature.geometry.type,
-        geometry: JSON.stringify(info.feature.geometry),
+        geom_type: normalizeGeomType(info.feature.geometry.type),
+        geometry: info.feature.geometry,
         label,
         area_sqm: info.measurement.area_sqm || null,
         perimeter_m: info.measurement.perimeter_m || info.measurement.line_length_m || null,
         source: 'draw',
-        properties: JSON.stringify({ segments: info.measurement.segments }),
+        properties: { segments: info.measurement.segments },
       })
       setSaveDialog({ open: false, info: null })
       reloadGeo()
     } catch (e: any) {
-      alert(`Falha ao salvar a área delimitada: ${e?.message || e}`)
+      console.error(e)
+      setImportMsg(`Falha ao salvar a área delimitada: ${e?.message || e}`)
+    } finally {
+      setSavingFeature(false)
     }
   }
 
@@ -260,30 +286,36 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         setImporting(false)
         return
       }
-      // Cria o registro do arquivo
-      const record = await geoService.files.create({
-        name: file.name,
-        source_format: parsed.format,
-        land_id: null,
-        feature_count: parsed.features.length,
-        is_visible: true,
-        file_ref: null, // referência de arquivo será ajustada após upload ao PocketBase
-        original_file: file,
-      })
-      // Cria as features
+      // Cria o registro do arquivo: geojson (obrigatório) + o arquivo original como upload
+      const formData = new FormData()
+      formData.append('name', file.name)
+      formData.append('source_format', parsed.type)
+      formData.append('feature_count', String(parsed.features.length))
+      formData.append('is_visible', 'true')
+      formData.append(
+        'geojson',
+        JSON.stringify({ type: 'FeatureCollection', features: parsed.features }),
+      )
+      if (parsed.type !== 'geojson') {
+        formData.append('file', file, file.name)
+      }
+      const record = await geoService.files.create(formData)
+      // Cria as features vinculadas ao arquivo importado
       const created: GeoFeatureRecord[] = []
       for (const f of parsed.features) {
         const m = measureFeature(f as Feature<Geometry>)
         const rec = await geoService.features.create({
-          land_id: null,
-          geo_file_id: record.id,
-          geom_type: f.geometry.type,
-          geometry: JSON.stringify(f.geometry),
-          label: (f.properties?.name as string) || null,
+          geom_type: normalizeGeomType(f.geometry.type),
+          geometry: f.geometry,
+          label: (f.properties?.name as string) || undefined,
           area_sqm: m.area_sqm || null,
           perimeter_m: m.perimeter_m || m.line_length_m || null,
           source: 'import',
-          properties: JSON.stringify(f.properties || {}),
+          properties: {
+            ...(f.properties || {}),
+            geo_file_id: record.id,
+          },
+          notes: `Arquivo: ${file.name}`,
         })
         created.push(rec)
       }
@@ -322,12 +354,14 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       for (const [, g] of importLayersRef.current) map.removeLayer(g)
       importLayersRef.current.clear()
 
+      // Agrupa features por arquivo de origem (properties.geo_file_id)
       const byFile = new Map<string, GeoFeatureRecord[]>()
       for (const f of features) {
-        if (!f.geo_file_id) continue
-        const list = byFile.get(f.geo_file_id) || []
+        const fileId = geoFileIdOf(f)
+        if (!fileId) continue
+        const list = byFile.get(fileId) || []
         list.push(f)
-        byFile.set(f.geo_file_id, list)
+        byFile.set(fileId, list)
       }
       for (const fileRec of files) {
         if (!fileRec.is_visible) continue
@@ -338,7 +372,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           const geom = safeParse(f.geometry)
           if (!geom) continue
           const label = f.label || 'Elemento'
-          const layer = addImportedFeature(
+          addImportedFeature(
             map,
             { type: 'Feature', properties: {}, geometry: geom },
             {
@@ -367,7 +401,7 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
         }
       }
       for (const f of features) {
-        if (f.geo_file_id) continue // já renderizadas acima
+        if (geoFileIdOf(f)) continue // já renderizadas acima (por arquivo)
         const key = `feat:${f.id}`
         if (importLayersRef.current.has(key)) continue
         const geom = safeParse(f.geometry)
@@ -383,6 +417,95 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
       }
     })
   }, [features, files, mapReady])
+
+  // ---- Ações do painel: ligar/desligar, vincular, excluir, exportar, editar/excluir feature ----
+  const toggleFileVisibility = async (file: GeoFileRecord) => {
+    try {
+      await geoService.files.update(file.id, { is_visible: !file.is_visible })
+      setFiles((prev) =>
+        prev.map((f) => (f.id === file.id ? { ...f, is_visible: !f.is_visible } : f)),
+      )
+    } catch (e) {
+      console.error(e)
+      setImportMsg('Falha ao alterar a visibilidade do arquivo.')
+    }
+  }
+
+  const linkFile = async (file: GeoFileRecord, landId: string) => {
+    try {
+      await geoService.files.update(file.id, { land_id: landId || null })
+      setFiles((prev) =>
+        prev.map((f) => (f.id === file.id ? { ...f, land_id: landId || null } : f)),
+      )
+      setFeatures((prev) =>
+        prev.map((f) => (geoFileIdOf(f) === file.id ? { ...f, land_id: landId || null } : f)),
+      )
+    } catch (e) {
+      console.error(e)
+      setImportMsg('Falha ao vincular o arquivo a um terreno.')
+    }
+  }
+
+  const deleteFile = async (file: GeoFileRecord) => {
+    if (!window.confirm(`Excluir o arquivo "${file.name}" e todas as suas geometrias?`)) return
+    try {
+      // Remove também as features importadas dele
+      const related = features.filter((f) => geoFileIdOf(f) === file.id)
+      for (const f of related) await geoService.features.delete(f.id)
+      await geoService.files.delete(file.id)
+      setFiles((prev) => prev.filter((f) => f.id !== file.id))
+      setFeatures((prev) => prev.filter((f) => geoFileIdOf(f) !== file.id))
+    } catch (e) {
+      console.error(e)
+      setImportMsg('Falha ao excluir o arquivo.')
+    }
+  }
+
+  const exportFile = async (file: GeoFileRecord) => {
+    try {
+      const list = features.filter((f) => geoFileIdOf(f) === file.id)
+      if (!list.length) {
+        setImportMsg('Nenhuma geometria para exportar neste arquivo.')
+        return
+      }
+      const fc: FeatureCollection = {
+        type: 'FeatureCollection',
+        features: list.map((f) => {
+          const geom = safeParse(f.geometry) as Geometry
+          let props: Record<string, unknown> = {}
+          if (f.properties) {
+            props =
+              typeof f.properties === 'string' ? (safeParse(f.properties) ?? {}) : f.properties
+          }
+          return { type: 'Feature', properties: props, geometry: geom } as Feature
+        }),
+      }
+      exportToKml(fc, file.name.replace(/\.[^.]+$/, '') || 'camada')
+    } catch (e) {
+      console.error(e)
+      setImportMsg('Falha ao exportar o arquivo em KML.')
+    }
+  }
+
+  const editFeature = (feature: GeoFeatureRecord) => {
+    const geom = safeParse(feature.geometry)
+    const map = mapRef.current
+    if (!geom || !map) return
+    const gj = (window as any).L.geoJSON(geom)
+    const b = gj.getBounds?.()
+    if (b?.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
+  }
+
+  const deleteFeature = async (feature: GeoFeatureRecord) => {
+    if (!window.confirm(`Excluir a geometria "${feature.label || feature.geom_type}"?`)) return
+    try {
+      await geoService.features.delete(feature.id)
+      setFeatures((prev) => prev.filter((f) => f.id !== feature.id))
+    } catch (e) {
+      console.error(e)
+      setImportMsg('Falha ao excluir a geometria.')
+    }
+  }
 
   // ---- Busca de endereço ----
   const handleSearch = async (query: string, isCoords: boolean) => {
@@ -432,10 +555,16 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
   }
 
   const startNewLandFromDraw = (info: DrawLayerInfo) => {
+    const geom = info.feature.geometry
+    // Centro aproximado do desenho (para pré-preencher coordenadas no cadastro)
+    const coords = extractCoords(geom)
+    const center = coords ? ([coords[1], coords[0]] as [number, number]) : undefined
     onOpenNewLand({
-      geometry: info.feature.geometry,
-      area_sqm: info.measurement.area_sqm,
+      geometry: geom,
+      area_sqm: info.measurement.area_sqm || info.measurement.line_length_m || 0,
       perimeter_m: info.measurement.perimeter_m || info.measurement.line_length_m,
+      center,
+      measurement: info.measurement,
     })
   }
 
@@ -648,6 +777,15 @@ export function MapView({ lands, stages, onSelectLand, onOpenNewLand }: MapViewP
           />
         </div>
       )}
+
+      {/* Diálogo de salvar área delimitada vinculada a um terreno */}
+      <SaveFeatureDialog
+        open={saveDialog.open}
+        lands={lands}
+        saving={savingFeature}
+        onClose={() => setSaveDialog({ open: false, info: null })}
+        onSave={handleSaveAsFeature}
+      />
     </div>
   )
 }

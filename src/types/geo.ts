@@ -4,7 +4,7 @@ import type { Geometry } from 'geojson'
 // Registro de geometria desenhada/importada (coleção geo_features)
 export interface GeoFeatureRecord {
   id: string
-  land_id: string
+  land_id?: string | null
   label?: string
   geom_type: 'Polygon' | 'LineString' | 'Point'
   geometry: Geometry | unknown // GeoJSON Geometry (objeto ou string JSON)
@@ -51,4 +51,6 @@ export interface PendingMapGeometry {
   geometry: Geometry
   area_sqm: number
   perimeter_m?: number | null
+  center?: [number, number] // [lat, lng] aproximado do desenho
+  measurement?: import('@/lib/geoMeasure').GeoMeasurement
 }

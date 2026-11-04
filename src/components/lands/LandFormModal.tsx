@@ -37,7 +37,11 @@ import {
   FileText,
   Loader2,
   AlertTriangle,
+  Map as MapIcon,
 } from 'lucide-react'
+import type { PendingGeometry } from '@/types/geo'
+import type { GeoMeasurement } from '@/lib/geoMeasure'
+import { formatM2 } from '@/lib/geoMeasure'
 
 interface LandFormModalProps {
   isOpen: boolean
@@ -48,6 +52,8 @@ interface LandFormModalProps {
   stages: Stage[]
   productCategories: string[]
   productTiers: string[]
+  mapGeometry?: PendingGeometry | null
+  onMapGeometryConsumed?: () => void
 }
 
 export function LandFormModal({
@@ -59,6 +65,8 @@ export function LandFormModal({
   stages,
   productCategories,
   productTiers,
+  mapGeometry,
+  onMapGeometryConsumed,
 }: LandFormModalProps) {
   const { user, canViewSensitiveDocs } = useAuth()
   const { toast } = useToast()
@@ -91,6 +99,9 @@ export function LandFormModal({
   const [topography, setTopography] = useState('')
   const [docStatus, setDocStatus] = useState('')
   const [areaFeatures, setAreaFeatures] = useState('')
+  const [origin, setOrigin] = useState('')
+  const [mapLat, setMapLat] = useState('')
+  const [mapLng, setMapLng] = useState('')
 
   // Financeiro
   const [totalPrice, setTotalPrice] = useState<string>('')
@@ -280,7 +291,25 @@ export function LandFormModal({
         setCode(nextCode)
       })
     }
-  }, [isOpen, initialData, defaultStageId, stages, user])
+
+    // Pré-preenchimento a partir da geometria desenhada no mapa (Fase 1 — Mapa de Terrenos):
+    // a área medida entra como "Área Delimitada (mapa)" nas Características; a área
+    // oficial da matrícula (total_area) NUNCA é sobrescrita pelo desenho.
+    if (isOpen && mapGeometry && !initialData) {
+      const geomArea = mapGeometry.measurement?.area_sqm ?? 0
+      if (geomArea > 0) {
+        setAreaFeatures(
+          (prev) => `Área Delimitada (mapa): ${formatM2(geomArea)}${prev ? ` | ${prev}` : ''}`,
+        )
+      }
+      setOrigin('Mapa')
+      if (mapGeometry.center) {
+        setMapLat(String(mapGeometry.center[0]))
+        setMapLng(String(mapGeometry.center[1]))
+      }
+      onMapGeometryConsumed?.()
+    }
+  }, [isOpen, initialData, defaultStageId, stages, user, mapGeometry, onMapGeometryConsumed])
 
   // Cálculos Automáticos Financeiros
   const numTotalArea = parseFloat(totalArea) || 0
@@ -382,6 +411,9 @@ export function LandFormModal({
         topography: topography.trim(),
         documentation_status: docStatus.trim(),
         area_features: areaFeatures.trim(),
+        cadastro_origem: origin.trim(),
+        map_lat: parseFloat(mapLat) || undefined,
+        map_lng: parseFloat(mapLng) || undefined,
 
         total_price: numTotalPrice || undefined,
         sqm_price: calculatedSqmPrice || undefined,

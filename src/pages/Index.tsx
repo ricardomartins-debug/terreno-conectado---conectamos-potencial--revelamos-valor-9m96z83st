@@ -24,6 +24,7 @@ import {
   partnersService,
 } from '@/services/crmService'
 import type { Land, Stage, LandTask, ProductOptionsSetting, PartnerRecord } from '@/types/crm'
+import type { PendingMapGeometry } from '@/types/geo'
 import { Loader2 } from 'lucide-react'
 
 export default function Index() {
@@ -62,11 +63,7 @@ export default function Index() {
   const [isAiChatOpen, setIsAiChatOpen] = useState(false)
 
   // Geometria vinda do Mapa para pré-preencher o cadastro de terreno novo
-  const [pendingMapGeometry, setPendingMapGeometry] = useState<{
-    geometry: unknown
-    areaSqm: number
-    perimeterM: number
-  } | null>(null)
+  const [pendingMapGeometry, setPendingMapGeometry] = useState<PendingMapGeometry | null>(null)
 
   // Modal de Parceiro
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false)

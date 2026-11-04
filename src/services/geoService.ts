@@ -9,6 +9,12 @@ import type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
 export type { GeoFeatureRecord, GeoFileRecord } from '@/types/geo'
 
+// Acesso único do MapView aos dois serviços (evita importar os dois nomes longos)
+export const geoService = {
+  features: geoFeaturesService,
+  files: geoFilesService,
+}
+
 export const geoFeaturesService = {
   async list(filter = ''): Promise<GeoFeatureRecord[]> {
     return await pb.collection('geo_features').getFullList<GeoFeatureRecord>({

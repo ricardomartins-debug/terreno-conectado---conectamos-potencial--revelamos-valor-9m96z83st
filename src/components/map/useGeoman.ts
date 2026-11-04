@@ -4,7 +4,7 @@ import type L from 'leaflet'
 import type { Feature, Geometry } from 'geojson'
 import { measureFeature, circleToPolygon, type GeoMeasurement } from '@/lib/geoMeasure'
 import { layerToFeature, type DrawLayerInfo } from '@/components/map/geoLayerUtils'
-import '@geoman-io/leaflet-geoman-free/dist/L.Geoman.css'
+import '@/styles/geoman.css'
 import '@geoman-io/leaflet-geoman-free'
 
 export function useGeoman({

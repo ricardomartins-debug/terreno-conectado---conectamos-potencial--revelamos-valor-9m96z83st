@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import {
   LayoutDashboard,
   KanbanSquare,
+  Map,
   ListFilter,
   Users2,
   UserCog,
@@ -24,6 +25,7 @@ import { Badge } from '@/components/ui/badge'
 
 export type NavTab =
   | 'kanban'
+  | 'lands_map'
   | 'all_lands'
   | 'table'
   | 'dashboard'
@@ -63,6 +65,11 @@ export function AppSidebar({
       label: isPartner ? 'Minha Carteira Liberada' : 'Painel de Terrenos',
       icon: KanbanSquare,
       badge: landsCount > 0 ? String(landsCount) : undefined,
+    },
+    {
+      id: 'lands_map' as NavTab,
+      label: 'Mapa de Terrenos',
+      icon: Map,
     },
     {
       id: 'all_lands' as NavTab,

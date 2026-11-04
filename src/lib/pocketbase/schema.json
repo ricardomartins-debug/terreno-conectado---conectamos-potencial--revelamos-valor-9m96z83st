@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T04:10:58.431Z",
+  "generatedAt": "2026-11-04T04:38:09.473Z",
   "collections": [
     {
       "name": "users",
@@ -519,6 +519,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "cadastro_origem",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "map_lat",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "map_lng",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1184,6 +1202,181 @@
         "CREATE INDEX idx_email_sends_status ON email_sends (status)",
         "CREATE INDEX idx_email_sends_created ON email_sends (created DESC)"
       ]
+    },
+    {
+      "name": "geo_features",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "geom_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Polygon", "LineString", "Point"]
+        },
+        {
+          "name": "geometry",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "properties",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_sqm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "perimeter_m",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["draw", "import"]
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_geo_features_land ON geo_features (land_id)"]
+    },
+    {
+      "name": "geo_files",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "land_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "lands"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "geojson",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "is_visible",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "feature_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_format",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["kml", "kmz", "geojson"]
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_geo_files_land ON geo_files (land_id)"]
     }
   ]
 }

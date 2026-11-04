@@ -15,6 +15,7 @@ import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
 import { SendLandEmailModal } from '@/components/lands/SendLandEmailModal'
 import { AiLandChatModal } from '@/components/lands/AiLandChatModal'
+import { MapView } from '@/components/map/MapView'
 import {
   stagesService,
   landsService,
@@ -59,6 +60,13 @@ export default function Index() {
 
   // Modal "Cadastrar com IA" (conversa com o assistente nativo)
   const [isAiChatOpen, setIsAiChatOpen] = useState(false)
+
+  // Geometria vinda do Mapa para pré-preencher o cadastro de terreno novo
+  const [pendingMapGeometry, setPendingMapGeometry] = useState<{
+    geometry: unknown
+    areaSqm: number
+    perimeterM: number
+  } | null>(null)
 
   // Modal de Parceiro
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false)
@@ -232,6 +240,20 @@ export default function Index() {
             />
           )}
 
+          {currentTab === 'lands_map' && (
+            <MapView
+              lands={lands.filter((l) => !l.is_archived)}
+              stages={stages}
+              onSelectLand={handleSelectLand}
+              onOpenNewLand={(geom) => {
+                setEditingLand(null)
+                setDefaultStageIdForNew(undefined)
+                setPendingMapGeometry(geom)
+                setIsFormOpen(true)
+              }}
+            />
+          )}
+
           {currentTab === 'dashboard' && (
             <DashboardView
               lands={lands}
@@ -320,6 +342,8 @@ export default function Index() {
         stages={stages}
         productCategories={productOptions.categories}
         productTiers={productOptions.tiers}
+        mapGeometry={pendingMapGeometry}
+        onMapGeometryConsumed={() => setPendingMapGeometry(null)}
       />
 
       {/* Modal "Cadastrar com IA" — conversa que alimenta as mesmas coleções do formulário */}

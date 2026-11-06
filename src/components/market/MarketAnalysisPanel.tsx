@@ -32,20 +32,29 @@ import {
 } from 'lucide-react'
 import { formatDateBr } from '@/lib/formatters'
 
+export interface MarketAnalysisFilter {
+  city?: string | null
+  neighborhood?: string | null
+}
+
 interface MarketAnalysisPanelProps {
   developments: Development[]
   salesTables: DevelopmentSalesTable[]
   availableCategories?: string[]
+  initialFilter?: MarketAnalysisFilter | null
 }
 
 export function MarketAnalysisPanel({
   developments,
   salesTables,
   availableCategories = [],
+  initialFilter,
 }: MarketAnalysisPanelProps) {
-  // Filtros de seleção
-  const [selectedCity, setSelectedCity] = useState<string>('all')
-  const [selectedNeighborhood, setSelectedNeighborhood] = useState<string>('all')
+  // Filtros de seleção (podem vir pré-aplicados de uma importação de planilha)
+  const [selectedCity, setSelectedCity] = useState<string>(initialFilter?.city || 'all')
+  const [selectedNeighborhood, setSelectedNeighborhood] = useState<string>(
+    initialFilter?.neighborhood || 'all',
+  )
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [onlyLatestTable, setOnlyLatestTable] = useState(true)

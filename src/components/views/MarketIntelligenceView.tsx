@@ -33,11 +33,20 @@ import {
   Calendar,
   AlertCircle,
 } from 'lucide-react'
-import type { Development, DevelopmentSalesTable, DevelopmentStage } from '@/types/market'
+import type {
+  Development,
+  DevelopmentSalesTable,
+  DevelopmentStage,
+  SalesUnitItem,
+} from '@/types/market'
 import { developmentsService, developmentSalesTablesService } from '@/services/developmentService'
 import { DevelopmentModal } from '@/components/market/DevelopmentModal'
 import { SalesTableManagerModal } from '@/components/market/SalesTableManagerModal'
-import { MarketAnalysisPanel } from '@/components/market/MarketAnalysisPanel'
+import {
+  MarketAnalysisPanel,
+  type MarketAnalysisFilter,
+} from '@/components/market/MarketAnalysisPanel'
+import { SpreadsheetImportModal } from '@/components/market/SpreadsheetImportModal'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -90,6 +99,11 @@ export function MarketIntelligenceView({
 
   const [tableModalOpen, setTableModalOpen] = useState(false)
   const [selectedDevForTables, setSelectedDevForTables] = useState<Development | null>(null)
+
+  const [spreadsheetModalOpen, setSpreadsheetModalOpen] = useState(false)
+  // Filtro aplicado na Análise de Mercado após uma importação de planilha
+  const [analysisFilter, setAnalysisFilter] = useState<MarketAnalysisFilter | null>(null)
+  const [analysisFilterEpoch, setAnalysisFilterEpoch] = useState(0)
 
   // Categorias padrão do CRM Soma Imóveis
   const defaultCategories = useMemo(
@@ -223,6 +237,90 @@ export function MarketIntelligenceView({
     return ok
   }
 
+  // Confirmação da Importação Centrada na Planilha:
+  // cria/acha o empreendimento (mesmo nome normalizado + mesma cidade), grava a
+  // nova versão da tabela de vendas e leva o usuário à Análise já filtrada.
+  const handleSpreadsheetConfirm = async (payload: {
+    developmentName: string
+    city: string
+    neighborhood: string
+    state: string
+    address: string
+    lat: number | null
+    lng: number | null
+    existingDevelopmentId: string | null
+    sourceType: 'import_csv' | 'import_excel'
+    fileName: string
+    units: SalesUnitItem[]
+    pendingCount: number
+    discardedEmpty: number
+    discardedDuplicates: number
+  }) => {
+    let dev: Development
+
+    if (payload.existingDevelopmentId) {
+      // Somar como nova versão da tabela do empreendimento existente
+      dev =
+        developments.find((d) => d.id === payload.existingDevelopmentId) ||
+        (await developmentsService.getById(payload.existingDevelopmentId))
+    } else {
+      dev = await developmentsService.create(
+        {
+          name: payload.developmentName,
+          city: payload.city,
+          neighborhood: payload.neighborhood || undefined,
+          state: payload.state || undefined,
+          address: payload.address || undefined,
+          lat: payload.lat,
+          lng: payload.lng,
+          stage: 'futuro_lancamento',
+        },
+        user?.name || 'Usuário',
+      )
+    }
+
+    // Nova versão da tabela de vendas com as linhas inferidas (pendentes incluídas)
+    const today = new Date().toISOString().slice(0, 10)
+    const createdTable = await developmentSalesTablesService.create(
+      {
+        development_id: dev.id,
+        version_name: `${payload.developmentName} — ${today}`,
+        reference_date: today,
+        source_type: payload.sourceType,
+        source_file_name: payload.fileName,
+        units_data: payload.units,
+        notes:
+          `Importado via planilha. ${payload.units.length} unidade(s)` +
+          (payload.pendingCount ? `, ${payload.pendingCount} pendente(s)` : '') +
+          (payload.discardedEmpty || payload.discardedDuplicates
+            ? `; descartadas: ${payload.discardedEmpty} vazia(s), ${payload.discardedDuplicates} duplicada(s)`
+            : ''),
+      },
+      user?.name || 'Usuário',
+    )
+
+    // Atualiza estado local
+    if (!payload.existingDevelopmentId) {
+      setDevelopments((prev) => [dev, ...prev])
+    }
+    setSalesTables((prev) => [createdTable, ...prev])
+
+    // Vai para a Análise de Mercado já filtrada pela região importada
+    setAnalysisFilter({
+      city: payload.city,
+      neighborhood: payload.neighborhood || null,
+    })
+    setAnalysisFilterEpoch((e) => e + 1)
+    setActiveTab('analysis')
+
+    toast({
+      title: 'Importação concluída!',
+      description:
+        `${payload.units.length} unidade(s) importadas para "${payload.developmentName}".` +
+        (payload.pendingCount ? ` ${payload.pendingCount} pendente(s) para corrigir depois.` : ''),
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho Superior da Página */}
@@ -253,18 +351,29 @@ export function MarketIntelligenceView({
           )}
 
           {canEdit && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                setSelectedDevForEdit(null)
-                setDevModalOpen(true)
-              }}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 text-xs"
-            >
-              <Plus className="w-4 h-4" />
-              Novo Empreendimento
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setSpreadsheetModalOpen(true)}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                Importar Planilha
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setSelectedDevForEdit(null)
+                  setDevModalOpen(true)
+                }}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 text-xs"
+              >
+                <Plus className="w-4 h-4" />
+                Novo Empreendimento
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -512,11 +621,22 @@ export function MarketIntelligenceView({
       {/* Conteúdo Aba 2: Painel de Análise de Preços Médios da Região */}
       {activeTab === 'analysis' && (
         <MarketAnalysisPanel
+          key={analysisFilterEpoch}
           developments={developments}
           salesTables={salesTables}
           availableCategories={defaultCategories}
+          initialFilter={analysisFilter}
         />
       )}
+
+      {/* Modal de Importação Centrada na Planilha */}
+      <SpreadsheetImportModal
+        open={spreadsheetModalOpen}
+        onOpenChange={setSpreadsheetModalOpen}
+        developments={developments}
+        categories={defaultCategories}
+        onConfirm={handleSpreadsheetConfirm}
+      />
 
       {/* Modal de Cadastro/Edição de Empreendimento */}
       <DevelopmentModal

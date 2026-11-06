@@ -489,8 +489,15 @@ export function MarketIntelligenceView({
                           key={dev.id}
                           className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
                         >
-                          {/* Nome */}
-                          <TableCell className="font-semibold text-slate-900 dark:text-slate-100">
+                          {/* Nome — clique abre a Tabela de Vendas do empreendimento */}
+                          <TableCell
+                            className="font-semibold text-slate-900 dark:text-slate-100 cursor-pointer hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
+                            title="Abrir tabela de vendas"
+                            onClick={() => {
+                              setSelectedDevForTables(dev)
+                              setTableModalOpen(true)
+                            }}
+                          >
                             <div>{dev.name}</div>
                             {dev.launch_year && (
                               <span className="text-[11px] text-slate-400 font-normal">

@@ -87,6 +87,20 @@ export function detectHeaderRow(rows: string[][]): number {
   return bestScore >= 3 ? best : 0
 }
 
+/**
+ * Nome "válido" para inferência: texto com pelo menos uma letra, ignorando
+ * células puramente numéricas/zero (ex.: "0", "123" ou "0" residual de célula
+ * vazia/zerada capturada na coluna EMPREENDIMENTO).
+ */
+export function isLikelyDevelopmentName(value: string): boolean {
+  const v = value.trim()
+  if (!v) return false
+  // Descarta valores puramente numéricos (inclui "0", "0,00", "123", "-")
+  if (/^-?[\d.,]+$/.test(v)) return false
+  // Exige ao menos uma letra
+  return /[a-zA-ZÀ-ÿ]/.test(v)
+}
+
 /** Extrai o nome do empreendimento da coluna EMPREENDIMENTO (valor mais frequente) */
 export function inferDevelopmentName(rows: string[][], devCol: number): string {
   if (devCol < 0) return ''
@@ -94,6 +108,7 @@ export function inferDevelopmentName(rows: string[][], devCol: number): string {
   for (const row of rows) {
     const val = row?.[devCol]?.trim()
     if (!val) continue
+    if (!isLikelyDevelopmentName(val)) continue
     counts.set(val, (counts.get(val) || 0) + 1)
   }
   let best = ''
@@ -157,9 +172,17 @@ export function buildImportPreview(
   const mapping = guessColumnMapping(sheet.headers)
 
   // 2) Nome do empreendimento: coluna EMPREENDIMENTO > título acima do cabeçalho > arquivo
-  const fromColumn = inferDevelopmentName(safeRows, mapping.development)
+  // Remove resíduo numérico isolado no fim do nome (ex.: "RESIDENCIAL MIRAGGIO 0"
+  // — célula vazia/zerada capturada junto do nome).
+  const stripNumericResidue = (name: string): string =>
+    name
+      .replace(/(?:[\s/|•\-–—]+|^)0+(?:[.,]0+)?\s*$/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  const fromColumn = stripNumericResidue(inferDevelopmentName(safeRows, mapping.development))
   const titleRow = headerRowIndex > 0 ? safeRows[0] : undefined
-  const fromTitle = titleRow ? stripTableWord(titleRow.find((c) => (c || '').trim()) || '') : ''
+  const titleRaw = titleRow ? stripTableWord(titleRow.find((c) => (c || '').trim()) || '') : ''
+  const fromTitle = isLikelyDevelopmentName(titleRaw) ? stripNumericResidue(titleRaw) : ''
   const developmentName = fromColumn || fromTitle || 'Empreendimento'
 
   // 3) Unidades: convertidas com classificação por status

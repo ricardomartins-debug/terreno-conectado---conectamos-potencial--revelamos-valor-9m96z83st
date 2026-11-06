@@ -45,7 +45,13 @@ import {
 } from '@/services/landGeoDocumentsService'
 import type { MapAttachedFileItem } from '@/types/geo'
 import type { Development, DevelopmentSalesTable } from '@/types/market'
-import { developmentsService, developmentSalesTablesService } from '@/services/developmentService'
+import {
+  developmentsService,
+  developmentSalesTablesService,
+  computeDevelopmentPriceSummary,
+  type DevelopmentPriceSummary,
+} from '@/services/developmentService'
+import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
@@ -727,6 +733,44 @@ export function MapView({
     return map
   }, [marketTables])
 
+  // Resumo de preços por empreendimento (versão vigente) — mesmo cálculo da análise
+  const devPriceSummaryMap = useMemo(() => {
+    const map = new Map<string, DevelopmentPriceSummary | null>()
+    const byDev = new Map<string, DevelopmentSalesTable[]>()
+    for (const t of marketTables) {
+      const arr = byDev.get(t.development_id) || []
+      arr.push(t)
+      byDev.set(t.development_id, arr)
+    }
+    byDev.forEach((tables, devId) => {
+      map.set(devId, computeDevelopmentPriceSummary(tables))
+    })
+    return map
+  }, [marketTables])
+
+  // Categoria de produto principal do empreendimento (mais frequente na versão vigente)
+  const devMainCategoryMap = useMemo(() => {
+    const map = new Map<string, string>()
+    devPriceSummaryMap.forEach((summary, devId) => {
+      const latest = summary?.latestTable
+      if (!latest) return
+      const counts = new Map<string, number>()
+      let best = ''
+      let bestCount = 0
+      for (const u of latest.units_data || []) {
+        const cat = u.category?.trim()
+        if (!cat) continue
+        counts.set(cat, (counts.get(cat) || 0) + 1)
+        if (counts.get(cat)! > bestCount) {
+          best = cat
+          bestCount = counts.get(cat)!
+        }
+      }
+      if (best) map.set(devId, best)
+    })
+    return map
+  }, [devPriceSummaryMap])
+
   // Todas as categorias presentes em empreendimentos
   const allDevCategories = useMemo(() => {
     const set = new Set<string>()
@@ -765,7 +809,14 @@ export function MapView({
       for (const dev of filteredDevs) {
         if (!dev.lat || !dev.lng) continue
 
-        // Ícone customizado de empreendimento: pin índigo/roxo com ícone de prédio
+        // Resumo de preços (versão vigente) — mesmo cálculo da Análise de Mercado
+        const priceSummary = devPriceSummaryMap.get(dev.id) ?? null
+        const hasPrice = (priceSummary?.tableCount ?? 0) > 0
+        const badgeText = hasPrice
+          ? `${Math.round(priceSummary!.tableAvgSqm).toLocaleString('pt-BR')}\u00A0R$/m²`
+          : 'sem tabela'
+
+        // Ícone customizado de empreendimento: pin índigo/roxo com badge de R$/m²
         const devIcon = Lm.divIcon({
           className: 'dev-marker-icon',
           iconSize: [36, 42],
@@ -773,6 +824,11 @@ export function MapView({
           popupAnchor: [0, -38],
           html: `
             <div style="position:relative; width:36px; height:42px; display:flex; flex-direction:column; align-items:center; cursor:pointer;">
+              ${
+                hasPrice
+                  ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:rgba(15,23,42,0.95); color:#c7d2fe; border:1px solid rgba(99,102,241,0.55); border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(0,0,0,0.4);">${escapeHtml(badgeText)}</div>`
+                  : ''
+              }
               <div style="width:34px; height:34px; border-radius:50%; background:#4f46e5; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
@@ -796,11 +852,6 @@ export function MapView({
 
         const marker = Lm.marker([dev.lat, dev.lng], { icon: devIcon })
 
-        // Dados da última tabela de vendas
-        const devTables = marketTables.filter((t) => t.development_id === dev.id)
-        const latestTable = devTables[0]
-        const unitCount = latestTable?.units_count || latestTable?.units_data?.length || 0
-
         const stageLabelMap: Record<string, string> = {
           futuro_lancamento: 'Futuro Lançamento',
           lancamento: 'Lançamento',
@@ -810,6 +861,27 @@ export function MapView({
         const stageName = stageLabelMap[dev.stage] || 'Lançamento'
 
         const cats = Array.from(devCategoriesMap.get(dev.id) || [])
+        const mainCategory = devMainCategoryMap.get(dev.id) || cats[0] || ''
+
+        // Faixa e médias para o popup (versão vigente; ignorar unidades sem preço)
+        const fmtBrl = (v: number) => formatCurrency(v)
+        const fmtSqm = (v: number) =>
+          v > 0 ? `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} R$/m²` : '—'
+        const rangeHtml = hasPrice
+          ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+              <span>Faixa de tabela:</span>
+              <strong style="color:#ffffff;">${escapeHtml(fmtBrl(priceSummary!.tableMin))} – ${escapeHtml(fmtBrl(priceSummary!.tableMax))}</strong>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+              <span>Valor médio:</span>
+              <strong style="color:#a7f3d0;">${escapeHtml(fmtBrl(priceSummary!.tableAvg))}</strong>
+              <span style="color:#94a3b8;">(${priceSummary!.tableCount} un.)</span>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+              <span>R$/m² médio:</span>
+              <strong style="color:#a7f3d0;">${escapeHtml(fmtSqm(priceSummary!.tableAvgSqm))}</strong>
+            </div>`
+          : `<div style="font-size:11px; color:#94a3b8; font-style:italic;">sem tabela</div>`
 
         const popupHtml = `
           <div style="padding:12px 14px; min-width:230px; font-family:sans-serif; background:#0f172a; color:#ffffff; border-radius:10px;">
@@ -827,14 +899,14 @@ export function MapView({
               ${dev.neighborhood ? `${escapeHtml(dev.neighborhood)}, ` : ''}${escapeHtml(dev.city || '')}
             </div>
             ${
-              cats.length > 0
+              mainCategory
                 ? `<div style="font-size:10px; color:#c7d2fe; margin-bottom:6px; background:rgba(99,102,241,0.12); padding:3px 6px; border-radius:4px;">
-                    Cat: ${escapeHtml(cats.slice(0, 2).join(', '))}${cats.length > 2 ? '…' : ''}
+                    Categoria: ${escapeHtml(mainCategory)}
                   </div>`
                 : ''
             }
-            <div style="font-size:11px; color:#cbd5e1; margin-bottom:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">
-              ${latestTable ? `Tabela: <strong style="color:#a7f3d0;">${latestTable.reference_date}</strong> (${unitCount} un.)` : '<span style="color:#94a3b8; font-style:italic;">Sem tabela inserida</span>'}
+            <div style="display:flex; flex-direction:column; gap:3px; font-size:11px; color:#cbd5e1; margin-bottom:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">
+              ${rangeHtml}
             </div>
             <div style="display:flex; gap:6px;">
               <button id="btn-popup-dev-intel-${dev.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#4f46e5; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">

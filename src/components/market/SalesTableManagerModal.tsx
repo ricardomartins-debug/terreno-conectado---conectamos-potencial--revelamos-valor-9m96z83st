@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -41,6 +41,8 @@ import type {
   SalesTableSourceType,
 } from '@/types/market'
 import { SalesTableImportModal } from './SalesTableImportModal'
+import { DevelopmentPriceSummaryCard } from './DevelopmentPriceSummaryCard'
+import { computeDevelopmentPriceSummary } from '@/services/developmentService'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { toast } from '@/hooks/use-toast'
 
@@ -81,6 +83,9 @@ export function SalesTableManagerModal({
 
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  // Resumo de valores (versão vigente) — reutiliza o cálculo da Análise de Mercado
+  const priceSummary = useMemo(() => computeDevelopmentPriceSummary(tables), [tables])
 
   // Ao abrir ou trocar de empreendimento, se existirem versões anteriores, carrega as unidades da última versão como base
   React.useEffect(() => {
@@ -253,6 +258,9 @@ export function SalesTableManagerModal({
               </div>
             </div>
           </DialogHeader>
+
+          {/* Resumo de valores da versão vigente (média, R$/m² e faixa) */}
+          <DevelopmentPriceSummaryCard summary={priceSummary} hasTables={tables.length > 0} />
 
           {/* Conteúdo Aba 1: Geração / Edição de Versão */}
           {activeTab === 'current' && (

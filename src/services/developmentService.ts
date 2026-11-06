@@ -53,6 +53,88 @@ export function computeMetricSummary(
 }
 
 // ==========================================
+// Resumo de preços de UM empreendimento
+// (versão vigente da tabela — mesma regra e mesmo
+// cálculo usados na Análise de Mercado)
+// ==========================================
+
+export interface DevelopmentPriceSummary {
+  latestTable: DevelopmentSalesTable | null
+  unitCount: number // unidades na versão vigente
+  tableCount: number // unidades com preço de tabela (base dos números)
+  tableAvg: number // valor médio de tabela
+  tableAvgSqm: number // R$/m² médio de tabela
+  tableMin: number // mínimo de tabela
+  tableMax: number // máximo de tabela
+  soldCount: number // unidades com preço vendido
+  soldAvg: number // valor médio vendido
+  soldAvgSqm: number // R$/m² médio vendido
+}
+
+/**
+ * Calcula o resumo de valores do empreendimento a partir das versões da sua
+ * tabela de vendas. A versão vigente é a de maior reference_date (mesma regra
+ * de "onlyLatestPerDevelopment" da análise). Unidades sem preço são ignoradas;
+ * reutiliza computeMetricSummary (o cálculo da Análise de Mercado).
+ */
+export function computeDevelopmentPriceSummary(
+  tables: DevelopmentSalesTable[],
+): DevelopmentPriceSummary | null {
+  if (!tables || tables.length === 0) return null
+
+  const latest = [...tables].sort((a, b) =>
+    (b.reference_date || '').localeCompare(a.reference_date || ''),
+  )[0]
+  const units = Array.isArray(latest.units_data) ? latest.units_data : []
+  if (units.length === 0) {
+    return {
+      latestTable: latest,
+      unitCount: 0,
+      tableCount: 0,
+      tableAvg: 0,
+      tableAvgSqm: 0,
+      tableMin: 0,
+      tableMax: 0,
+      soldCount: 0,
+      soldAvg: 0,
+      soldAvgSqm: 0,
+    }
+  }
+
+  // Mesmos critérios de amostra da análise: área > 0 e preço > 0
+  const tableSamples = units
+    .filter((u) => u.private_area > 0 && u.table_price > 0)
+    .map((u) => ({
+      sqmPrice: u.table_price / u.private_area,
+      totalPrice: u.table_price,
+      developmentId: '',
+    }))
+  const soldSamples = units
+    .filter((u) => u.private_area > 0 && (u.sold_price ?? 0) > 0)
+    .map((u) => ({
+      sqmPrice: (u.sold_price as number) / u.private_area,
+      totalPrice: u.sold_price as number,
+      developmentId: '',
+    }))
+
+  const tableStats = computeMetricSummary(tableSamples)
+  const soldStats = computeMetricSummary(soldSamples)
+
+  return {
+    latestTable: latest,
+    unitCount: units.length,
+    tableCount: tableStats?.count ?? 0,
+    tableAvg: tableStats?.avgTotal ?? 0,
+    tableAvgSqm: tableStats?.avgSqm ?? 0,
+    tableMin: tableStats ? Math.min(...tableSamples.map((s) => s.totalPrice)) : 0,
+    tableMax: tableStats ? Math.max(...tableSamples.map((s) => s.totalPrice)) : 0,
+    soldCount: soldStats?.count ?? 0,
+    soldAvg: soldStats?.avgTotal ?? 0,
+    soldAvgSqm: soldStats?.avgSqm ?? 0,
+  }
+}
+
+// ==========================================
 // Serviço de Empreendimentos e Tabelas de Vendas
 // ==========================================
 

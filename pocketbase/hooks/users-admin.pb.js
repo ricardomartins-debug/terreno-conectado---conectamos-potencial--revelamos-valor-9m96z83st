@@ -205,6 +205,178 @@ routerAdd('POST', '/backend/v1/users-admin/set-active', (e) => {
   return e.json(200, { success: true, is_active: rec.getBool('is_active') })
 })
 
+// Cadastro em lote de parceiros a partir de planilha Excel/CSV
+// Restrito a Administradores (admin ou is_master)
+routerAdd('POST', '/backend/v1/users-admin/import-partners', (e) => {
+  if (!e.hasSuperuserAuth()) {
+    const auth = e.auth
+    if (!auth) {
+      return e.json(401, { message: 'Não autorizado.' })
+    }
+    const role = auth.getString('role')
+    const isMaster = auth.getBool('is_master')
+    if (role !== 'admin' && !isMaster) {
+      return e.json(403, { message: 'Apenas Administradores podem importar parceiros.' })
+    }
+  }
+
+  const body = e.requestInfo().body || {}
+  const items = Array.isArray(body.items) ? body.items : []
+
+  if (items.length === 0) {
+    return e.json(400, { message: 'Nenhum parceiro enviado para importação.' })
+  }
+
+  const usersCol = e.app.findCollectionByNameOrId('_pb_users_auth_')
+  const partnersCol = e.app.findCollectionByNameOrId('partners')
+
+  let createdCount = 0
+  let skippedCount = 0
+  let errorCount = 0
+  const details = []
+
+  for (let i = 0; i < items.length; i++) {
+    const raw = items[i] || {}
+    const name = String(raw.name || '').trim()
+    const email = String(raw.email || '')
+      .trim()
+      .toLowerCase()
+    const phone = String(raw.phone || '').trim()
+    const company = String(raw.company || '').trim()
+    const creci = String(raw.creci || '').trim()
+    const partnerType =
+      String(raw.partner_type || '').trim() ||
+      (creci ? 'Corretor Parceiro' : company ? 'Imobiliária Parceira' : 'Corretor Parceiro')
+
+    if (!email || email.indexOf('@') === -1 || email.indexOf('.') === -1) {
+      errorCount++
+      details.push({
+        row: i + 1,
+        name: name || 'Sem nome',
+        email: email || '',
+        status: 'error',
+        message: 'E-mail ausente ou inválido',
+      })
+      continue
+    }
+
+    if (!name) {
+      errorCount++
+      details.push({
+        row: i + 1,
+        name: 'Sem nome',
+        email: email,
+        status: 'error',
+        message: 'Nome do parceiro é obrigatório',
+      })
+      continue
+    }
+
+    // Verificar se já existe usuário com este e-mail
+    let existingUser = null
+    try {
+      existingUser = e.app.findAuthRecordByEmail('_pb_users_auth_', email)
+    } catch (_) {
+      existingUser = null
+    }
+
+    if (existingUser) {
+      skippedCount++
+      details.push({
+        row: i + 1,
+        name: name,
+        email: email,
+        status: 'skipped',
+        message: 'E-mail já cadastrado no sistema',
+      })
+      continue
+    }
+
+    try {
+      // 1. Criar ou encontrar registro na collection 'partners'
+      let partnerRec = null
+      const existingPartners = e.app.findRecordsByFilter(
+        'partners',
+        'email = {:email} || login_email = {:email}',
+        '',
+        1,
+        0,
+        { email: email },
+      )
+      if (existingPartners && existingPartners.length > 0) {
+        partnerRec = existingPartners[0]
+      } else {
+        partnerRec = new Record(partnersCol)
+        partnerRec.set('name', company ? company + ' (' + name + ')' : name)
+        partnerRec.set('contact_name', name)
+        partnerRec.set('email', email)
+        partnerRec.set('login_email', email)
+        partnerRec.set('phone', phone)
+        partnerRec.set('whatsapp', phone)
+        partnerRec.set('partner_type', partnerType)
+        if (company) partnerRec.set('company', company)
+        if (creci) partnerRec.set('creci', creci)
+        partnerRec.set('is_active', true)
+        partnerRec.set('has_login', true)
+        partnerRec.set('default_permission', 'view')
+        partnerRec.set('allowed_stages', '[]')
+        partnerRec.set('allowed_land_ids', '[]')
+        partnerRec.set('land_permissions', '{}')
+        partnerRec.set('notes', 'Cadastrado via importação de planilha')
+        e.app.save(partnerRec)
+      }
+
+      // 2. Criar usuário com papel 'parceiro'
+      const randomPass = $security.randomString(12) + '@1A'
+      const userRec = new Record(usersCol)
+      userRec.setEmail(email)
+      userRec.setPassword(randomPass)
+      userRec.setVerified(true)
+      userRec.set('name', name)
+      userRec.set('role', 'parceiro')
+      userRec.set('partner_id', partnerRec.id)
+      if (phone) userRec.set('phone', phone)
+      if (company) userRec.set('company', company)
+      if (creci) userRec.set('creci', creci)
+      userRec.set('is_active', true)
+      e.app.save(userRec)
+
+      // 3. Vincular user_id no parceiro
+      partnerRec.set('user_id', userRec.id)
+      partnerRec.set('has_login', true)
+      e.app.save(partnerRec)
+
+      createdCount++
+      details.push({
+        row: i + 1,
+        name: name,
+        email: email,
+        status: 'created',
+        userId: userRec.id,
+        partnerId: partnerRec.id,
+      })
+    } catch (saveErr) {
+      errorCount++
+      details.push({
+        row: i + 1,
+        name: name,
+        email: email,
+        status: 'error',
+        message: String(saveErr && saveErr.message ? saveErr.message : saveErr || 'Erro ao salvar'),
+      })
+    }
+  }
+
+  return e.json(200, {
+    success: true,
+    total: items.length,
+    created: createdCount,
+    skipped: skippedCount,
+    errors: errorCount,
+    details: details,
+  })
+})
+
 // Bloqueia o login de usuários da equipe desativados.
 // - Vinculado à coleção 'users': não intercepta o login do superusuário da plataforma
 //   (coleção _superusers), que é o login usado pelo deploy/migrações.

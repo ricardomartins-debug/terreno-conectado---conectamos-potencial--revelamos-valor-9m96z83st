@@ -10,6 +10,10 @@ export interface User {
   phone?: string
   avatar?: string
   partner_id?: string
+  company?: string
+  creci?: string
+  is_master?: boolean
+  is_active?: boolean
   created: string
   updated: string
 }
@@ -24,6 +28,8 @@ export interface PartnerRecord {
   phone?: string
   whatsapp?: string
   email?: string
+  company?: string
+  creci?: string
   notes?: string
   is_active?: boolean
   user_id?: string

@@ -10,9 +10,39 @@ export interface TeamUser {
   name: string
   email: string
   role: string
+  phone?: string
+  company?: string
+  creci?: string
+  partner_id?: string
   is_active: boolean
   is_master: boolean
   created: string
+}
+
+export interface PartnerImportItem {
+  name: string
+  email: string
+  phone?: string
+  company?: string
+  creci?: string
+  partner_type?: string
+}
+
+export interface PartnerImportResult {
+  success: boolean
+  total: number
+  created: number
+  skipped: number
+  errors: number
+  details: Array<{
+    row: number
+    name: string
+    email: string
+    status: 'created' | 'skipped' | 'error'
+    message?: string
+    userId?: string
+    partnerId?: string
+  }>
 }
 
 function extractErrorMessage(err: unknown): string {
@@ -64,4 +94,18 @@ export const usersAdminService = {
 
   setActive: (params: { id: string; is_active: boolean }) =>
     post<{ success: boolean; is_active: boolean }>('/backend/v1/users-admin/set-active', params),
+
+  importPartners: (items: PartnerImportItem[]) =>
+    post<PartnerImportResult>('/backend/v1/users-admin/import-partners', { items }),
+
+  async getExistingEmails(): Promise<Set<string>> {
+    try {
+      const users = await pb.collection('users').getFullList<{ email: string }>({
+        fields: 'email',
+      })
+      return new Set(users.map((u) => u.email.trim().toLowerCase()).filter(Boolean))
+    } catch {
+      return new Set()
+    }
+  },
 }

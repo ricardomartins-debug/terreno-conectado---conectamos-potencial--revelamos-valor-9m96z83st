@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Building,
+  FileSpreadsheet,
 } from 'lucide-react'
 
 interface PartnersViewProps {
@@ -28,6 +29,7 @@ interface PartnersViewProps {
   onSelectLand: (land: Land) => void
   onOpenNewPartner: () => void
   onEditPartner: (partner: PartnerRecord) => void
+  onOpenImportModal?: () => void
 }
 
 export function PartnersPortalView({
@@ -37,6 +39,7 @@ export function PartnersPortalView({
   onSelectLand,
   onOpenNewPartner,
   onEditPartner,
+  onOpenImportModal,
 }: PartnersViewProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
@@ -96,13 +99,25 @@ export function PartnersPortalView({
           </p>
         </div>
 
-        <Button
-          onClick={onOpenNewPartner}
-          className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-9 px-4 gap-2 shadow-xs shrink-0 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Adicionar Parceiro</span>
-        </Button>
+        <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+          {onOpenImportModal && (
+            <Button
+              variant="outline"
+              onClick={onOpenImportModal}
+              className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-medium text-xs h-9 px-3.5 gap-1.5 shadow-2xs"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Importar Planilha</span>
+            </Button>
+          )}
+          <Button
+            onClick={onOpenNewPartner}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-9 px-4 gap-2 shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Adicionar Parceiro</span>
+          </Button>
+        </div>
       </div>
 
       {/* Barra de Filtros e Busca */}

@@ -1,9 +1,24 @@
-import { useState, useEffect } from 'react'
-import { Users, Loader2, RefreshCw, Plus, ShieldCheck } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import {
+  Users,
+  Loader2,
+  RefreshCw,
+  Plus,
+  ShieldCheck,
+  FileSpreadsheet,
+  Handshake,
+  Users as UsersIcon,
+  Mail,
+  Phone,
+  Building2,
+  FileText,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { PartnerImportModal } from '@/components/partners/PartnerImportModal'
 import {
   Dialog,
   DialogContent,
@@ -44,6 +59,8 @@ export function UsersView() {
   const [users, setUsers] = useState<TeamUser[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [activeTab, setActiveTab] = useState<'equipe' | 'parceiros'>('equipe')
+  const [partnerImportOpen, setPartnerImportOpen] = useState(false)
   const [search, setSearch] = useState('')
 
   // Modal de criar/editar
@@ -182,13 +199,28 @@ export function UsersView() {
     }
   }
 
-  const filtered = users.filter((u) => {
-    if (!search.trim()) return true
-    const q = search.toLowerCase()
-    return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
-  })
+  // Separação em equipe interna e parceiros
+  const teamUsers = useMemo(() => users.filter((u) => u.role !== 'parceiro'), [users])
+  const partnerUsers = useMemo(() => users.filter((u) => u.role === 'parceiro'), [users])
 
-  const activeCount = users.filter((u) => u.is_active).length
+  const currentList = activeTab === 'equipe' ? teamUsers : partnerUsers
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return currentList
+    const q = search.toLowerCase()
+    return currentList.filter((u) => {
+      const matchName = u.name?.toLowerCase().includes(q)
+      const matchEmail = u.email?.toLowerCase().includes(q)
+      const matchCompany = u.company?.toLowerCase().includes(q)
+      const matchCreci = u.creci?.toLowerCase().includes(q)
+      return matchName || matchEmail || matchCompany || matchCreci
+    })
+  }, [currentList, search])
+
+  const activeCount = currentList.filter((u) => u.is_active).length
+
+  // Apenas Admin cria usuários (Gestor não cria usuários)
+  const isAdmin = me?.role === 'admin' || me?.is_master
 
   return (
     <div className="space-y-4">
@@ -202,7 +234,8 @@ export function UsersView() {
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Gestão da equipe: níveis de acesso, senhas e status dos usuários do CRM.
+            Gestão da equipe e da rede de parceiros: níveis de acesso, senhas e status dos usuários
+            do CRM.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -214,21 +247,74 @@ export function UsersView() {
           >
             <RefreshCw className="w-3.5 h-3.5" /> Atualizar
           </Button>
-          <Button
-            size="sm"
-            onClick={openCreate}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
-          >
-            <Plus className="w-4 h-4" /> Novo Usuário
-          </Button>
+
+          {/* Botão Importar Planilha (visível na aba Parceiros, apenas para Admin) */}
+          {isAdmin && activeTab === 'parceiros' && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPartnerImportOpen(true)}
+              className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-medium text-xs h-9 gap-1.5 shadow-2xs"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+              <span>Importar Planilha</span>
+            </Button>
+          )}
+
+          {/* Botão Novo Usuário (apenas para Admin) */}
+          {isAdmin && (
+            <Button
+              size="sm"
+              onClick={openCreate}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Novo Usuário
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* Abas: Equipe Interna vs Parceiros */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          setActiveTab(v as 'equipe' | 'parceiros')
+          setSearch('')
+        }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-slate-200">
+          <TabsList className="bg-slate-100 p-1 rounded-xl">
+            <TabsTrigger
+              value="equipe"
+              className="text-xs font-semibold gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-slate-900"
+            >
+              <UsersIcon className="w-3.5 h-3.5" />
+              <span>Equipe ({teamUsers.length})</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="parceiros"
+              className="text-xs font-semibold gap-1.5 px-3 py-1.5 data-[state=active]:bg-white data-[state=active]:text-indigo-700"
+            >
+              <Handshake className="w-3.5 h-3.5" />
+              <span>Parceiros ({partnerUsers.length})</span>
+            </TabsTrigger>
+          </TabsList>
+
+          {activeTab === 'parceiros' && (
+            <p className="text-[11px] text-slate-500">
+              Usuários cadastrados com papel de parceiro para acesso ao portal externo de terrenos.
+            </p>
+          )}
+        </div>
+      </Tabs>
 
       {/* Resumo */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
-          <p className="text-xs font-semibold text-slate-500">Usuários cadastrados</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{users.length}</p>
+          <p className="text-xs font-semibold text-slate-500">
+            {activeTab === 'equipe' ? 'Membros da equipe' : 'Parceiros cadastrados'}
+          </p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{currentList.length}</p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
           <p className="text-xs font-semibold text-slate-500">Ativos</p>
@@ -236,13 +322,19 @@ export function UsersView() {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs col-span-2 sm:col-span-1">
           <p className="text-xs font-semibold text-slate-500">Desativados</p>
-          <p className="text-2xl font-bold text-slate-400 mt-1">{users.length - activeCount}</p>
+          <p className="text-2xl font-bold text-slate-400 mt-1">
+            {currentList.length - activeCount}
+          </p>
         </div>
       </div>
 
       {/* Busca */}
       <Input
-        placeholder="Buscar por nome ou e-mail..."
+        placeholder={
+          activeTab === 'equipe'
+            ? 'Buscar por nome ou e-mail...'
+            : 'Buscar por nome, e-mail, empresa ou CRECI...'
+        }
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="bg-white border-slate-200 text-xs h-9 max-w-sm"

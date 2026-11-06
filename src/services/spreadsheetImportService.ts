@@ -34,6 +34,9 @@ export interface ImportPreview {
   discardedEmpty: number
   discardedDuplicates: number
   totalRows: number
+  availableCount: number
+  soldCount: number
+  reservedCount: number
 }
 
 /** Termos que identificam a linha de cabeçalho real da planilha */
@@ -133,11 +136,20 @@ export function stripTableWord(name: string): string {
     .trim()
 }
 
-/** Classifica a unidade pelo Status: VENDIDO → vendida, RESERVADO → reservada */
+/**
+ * Classifica a unidade pelo Status de forma estrita:
+ * Apenas "VENDIDO" ou "VENDIDA" (case-insensitive com trim) → vendida
+ * "RESERVADO" ou "RESERVADA" → reservada
+ * Célula vazia, "Disponível" ou qualquer outro texto → disponivel
+ */
 export function normalizeCategory(rawStatus: string): SalesUnitItem['status'] {
   const s = normalizeHeader(rawStatus)
-  if (SOLD_TERMS.some((t) => s.includes(t))) return 'vendida'
-  if (RESERVED_TERMS.some((t) => s.includes('reserv'))) return 'reservada'
+  if (s === 'vendido' || s === 'vendida' || /^vendid[oa]s?$/.test(s)) {
+    return 'vendida'
+  }
+  if (s === 'reservado' || s === 'reservada' || /^reservad[oa]s?$/.test(s)) {
+    return 'reservada'
+  }
   return 'disponivel'
 }
 
@@ -196,16 +208,28 @@ export function buildImportPreview(
     }
   })
 
-  // 4) Contagens: pendentes (sem metragem ou sem preço), vazias e duplicadas
+  // 4) Contagens: pendentes (sem metragem ou sem preço), vazias, duplicadas e por status
   const seen = new Set<string>()
   let duplicates = 0
   let pendingCount = 0
+  let availableCount = 0
+  let soldCount = 0
+  let reservedCount = 0
+
   for (const u of importRows) {
     const key = `${u.unit_identifier}|${u.private_area}|${u.table_price || ''}|${u.sold_price || ''}`
     if (seen.has(key)) duplicates++
     else seen.add(key)
     const hasPrice = (u.table_price || 0) > 0 || (u.sold_price || 0) > 0
     if (!hasPrice || u.private_area <= 0) pendingCount++
+
+    if (u.status === 'vendida') {
+      soldCount++
+    } else if (u.status === 'reservada') {
+      reservedCount++
+    } else {
+      availableCount++
+    }
   }
 
   // Linhas totalmente vazias (presentes na grade, sem célula preenchida)
@@ -220,12 +244,80 @@ export function buildImportPreview(
     discardedEmpty,
     discardedDuplicates: duplicates,
     totalRows: safeRows.length,
+    availableCount,
+    soldCount,
+    reservedCount,
   }
 }
 
 /** Converte a prévia em unidades finais (já classificadas por status) */
 export function previewToUnits(preview: ImportPreview): SalesUnitItem[] {
   return preview.units.map(({ rowNumber: _r, statusRaw: _s, ...rest }) => rest)
+}
+
+/**
+ * Reconstrói a lista de unidades e contagens de uma prévia quando o mapeamento de colunas é alterado manualmente.
+ */
+export function recomputePreviewUnits(
+  grid: string[][],
+  headerRowIndex: number,
+  mapping: ColumnMapping,
+  defaultCategory = 'Residencial',
+): Pick<
+  ImportPreview,
+  | 'units'
+  | 'pendingCount'
+  | 'discardedDuplicates'
+  | 'totalRows'
+  | 'availableCount'
+  | 'soldCount'
+  | 'reservedCount'
+> {
+  const safeRows = grid.filter((r) => Array.isArray(r) && r.some((c) => (c || '').trim()))
+  const sheet = applyHeaderRow({ rows: safeRows }, headerRowIndex)
+  const units = convertRowsToUnits(sheet.rows, mapping, defaultCategory, '')
+
+  const importRows: ImportUnitRow[] = units.map((u, i) => {
+    const rowData = sheet.rows[i]
+    return {
+      ...u,
+      rowNumber: i + 1,
+      statusRaw: rowData ? (rowData[mapping.status] || '').trim() : '',
+    }
+  })
+
+  const seen = new Set<string>()
+  let duplicates = 0
+  let pendingCount = 0
+  let availableCount = 0
+  let soldCount = 0
+  let reservedCount = 0
+
+  for (const u of importRows) {
+    const key = `${u.unit_identifier}|${u.private_area}|${u.table_price || ''}|${u.sold_price || ''}`
+    if (seen.has(key)) duplicates++
+    else seen.add(key)
+    const hasPrice = (u.table_price || 0) > 0 || (u.sold_price || 0) > 0
+    if (!hasPrice || u.private_area <= 0) pendingCount++
+
+    if (u.status === 'vendida') {
+      soldCount++
+    } else if (u.status === 'reservada') {
+      reservedCount++
+    } else {
+      availableCount++
+    }
+  }
+
+  return {
+    units: importRows,
+    pendingCount,
+    discardedDuplicates: duplicates,
+    totalRows: safeRows.length,
+    availableCount,
+    soldCount,
+    reservedCount,
+  }
 }
 
 /** Conversão de número tolerante reexportada para uso no modal */

@@ -337,6 +337,9 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
   }
 
   headers.forEach((h, idx) => {
+    const rawClean = String(h || '')
+      .trim()
+      .toLowerCase()
     const nh = norm(h)
 
     if (
@@ -359,9 +362,9 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
     } else if (
       mapping.private_area === -1 &&
       (nh === 'm2' ||
-        nh === 'm²' ||
-        nh.startsWith('m2 ') ||
-        nh.includes('m²') ||
+        rawClean === 'm²' ||
+        rawClean.includes('m²') ||
+        nh.includes('m2') ||
         nh.includes('areaprivativa') ||
         nh.includes('areautil') ||
         nh.includes('area') ||
@@ -450,20 +453,31 @@ export function convertRowsToUnits(
     const fullUnitId = blockVal
       ? `Bloco ${blockVal} - ${rawUnitId || `Unidade ${rowIdx + 1}`}`
       : rawUnitId || `Unidade ${rowIdx + 1}`
-    const rawStatus = getVal(mapping.status).toLowerCase()
+    const rawStatus = getVal(mapping.status)
+    const normStatus = normalizeHeader(rawStatus)
+
+    // Classificação estrita de status:
+    // Apenas "VENDIDO" ou "VENDIDA" (com trim e sem case sensitivity) marca como vendida.
+    // "RESERVADO" / "RESERVADA" marca como reservada.
+    // Células vazias, "Disponível", "DISPONÍVEL" ou qualquer outro texto inesperado
+    // devem ser tratadas como DISPONÍVEL, mantendo o preço em table_price.
+    const isSold =
+      normStatus === 'vendido' || normStatus === 'vendida' || /^vendid[oa]s?$/.test(normStatus)
+    const isReserved =
+      normStatus === 'reservado' ||
+      normStatus === 'reservada' ||
+      /^reservad[oa]s?$/.test(normStatus)
 
     // Sem coluna de preço vendido: status classifica o preço da tabela
     // (VENDIDO → preço vendido; Disponível/RESERVADO → preço de tabela)
-    if (mapping.sold_price === -1 && mapping.table_price >= 0 && rawStatus) {
-      if (rawStatus.includes('vend')) {
-        soldPrice = tablePrice
-        tablePrice = 0
-      }
+    if (mapping.sold_price === -1 && mapping.table_price >= 0 && isSold) {
+      soldPrice = tablePrice
+      tablePrice = 0
     }
 
     let status: SalesUnitItem['status'] = 'disponivel'
-    if (rawStatus.includes('vend')) status = 'vendida'
-    else if (rawStatus.includes('reserv')) status = 'reservada'
+    if (isSold) status = 'vendida'
+    else if (isReserved) status = 'reservada'
 
     // Só inclui linha se tiver identificação ou metragem ou algum preço
     if (area > 0 || tablePrice > 0 || promoPrice > 0 || soldPrice > 0 || fullUnitId) {

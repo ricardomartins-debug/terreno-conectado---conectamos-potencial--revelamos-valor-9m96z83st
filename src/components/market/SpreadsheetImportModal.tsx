@@ -42,11 +42,12 @@ import {
 } from 'lucide-react'
 import { geocodeAddress } from '@/services/geoService'
 import { developmentsService } from '@/services/developmentService'
-import { parseFlexibleNumber } from '@/services/spreadsheetImportService'
 import {
   buildImportPreview,
   previewToUnits,
+  recomputePreviewUnits,
   detectHeaderRow,
+  parseFlexibleNumber,
   type ImportPreview,
 } from '@/services/spreadsheetImportService'
 import type { Development, SalesUnitItem } from '@/types/market'
@@ -528,9 +529,21 @@ export function SpreadsheetImportModal({
                     value={String(preview.mapping[field] ?? -1)}
                     onValueChange={(v) => {
                       const idx = v === 'none' ? -1 : parseInt(v, 10)
-                      setPreview((prev) =>
-                        prev ? { ...prev, mapping: { ...prev.mapping, [field]: idx } } : prev,
-                      )
+                      setPreview((prev) => {
+                        if (!prev || !pendingFile) return prev
+                        const updatedMapping = { ...prev.mapping, [field]: idx }
+                        const recomputed = recomputePreviewUnits(
+                          pendingFile.grid,
+                          headerRowIndex,
+                          updatedMapping,
+                          defaultCategory,
+                        )
+                        return {
+                          ...prev,
+                          mapping: updatedMapping,
+                          ...recomputed,
+                        }
+                      })
                     }}
                   >
                     <SelectTrigger className="h-8 text-xs">
@@ -607,6 +620,28 @@ export function SpreadsheetImportModal({
               <Badge variant="outline" className="font-mono">
                 {preview.totalRows} linha(s) de dados
               </Badge>
+              <Badge
+                variant="outline"
+                className="bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              >
+                {preview.availableCount} disponível(is)
+              </Badge>
+              {preview.soldCount > 0 && (
+                <Badge
+                  variant="outline"
+                  className="bg-blue-50 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                >
+                  {preview.soldCount} vendida(s)
+                </Badge>
+              )}
+              {preview.reservedCount > 0 && (
+                <Badge
+                  variant="outline"
+                  className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                >
+                  {preview.reservedCount} reservada(s)
+                </Badge>
+              )}
               {preview.pendingCount > 0 && (
                 <Badge variant="outline" className="text-amber-600 border-amber-300">
                   {preview.pendingCount} pendente(s) (sem preço ou sem m²)

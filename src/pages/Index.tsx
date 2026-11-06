@@ -14,6 +14,7 @@ import { EmailHistoryView } from '@/components/views/EmailHistoryView'
 import { UsersView } from '@/components/views/UsersView'
 import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
+import { PartnerImportModal } from '@/components/partners/PartnerImportModal'
 import { SendLandEmailModal } from '@/components/lands/SendLandEmailModal'
 import { AiLandChatModal } from '@/components/lands/AiLandChatModal'
 import { MapView } from '@/components/map/MapView'
@@ -70,6 +71,7 @@ export default function Index() {
   // Modal de Parceiro
   const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false)
   const [editingPartner, setEditingPartner] = useState<PartnerRecord | null>(null)
+  const [isPartnerImportModalOpen, setIsPartnerImportModalOpen] = useState(false)
 
   // Ficha Detalhada (Painel Lateral Amplo)
   const [selectedLandForDetails, setSelectedLandForDetails] = useState<Land | null>(null)
@@ -329,6 +331,7 @@ export default function Index() {
               onSelectLand={handleSelectLand}
               onOpenNewPartner={handleOpenNewPartner}
               onEditPartner={handleEditPartner}
+              onOpenImportModal={canEdit ? () => setIsPartnerImportModalOpen(true) : undefined}
             />
           )}
 
@@ -380,6 +383,15 @@ export default function Index() {
         partner={editingPartner}
         stages={stages}
         lands={lands}
+      />
+
+      {/* Modal de Importação de Parceiros em Lote via Planilha */}
+      <PartnerImportModal
+        isOpen={isPartnerImportModalOpen}
+        onClose={() => setIsPartnerImportModalOpen(false)}
+        onSuccess={() => {
+          loadInitialData()
+        }}
       />
 
       {/* Modal Completo de Cadastro / Edição de Terrenos (8 Seções) */}

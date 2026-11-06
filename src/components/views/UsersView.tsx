@@ -622,6 +622,15 @@ export function UsersView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Modal de Importação de Parceiros em Lote via Planilha */}
+      <PartnerImportModal
+        isOpen={partnerImportOpen}
+        onClose={() => setPartnerImportOpen(false)}
+        onSuccess={() => {
+          load()
+        }}
+      />
     </div>
   )
 }

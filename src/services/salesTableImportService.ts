@@ -15,11 +15,14 @@ export interface ColumnMapping {
   sold_price: number // índice do preço vendido
   unit_identifier: number // índice do identificador (ex: Apto 101)
   status: number // índice do status
+  block?: number // índice da coluna BLOCO/TORRE (opcional)
+  development?: number // índice da coluna EMPREENDIMENTO (opcional)
 }
 
 /**
  * Converte valor textual brasileiro/americano em número de forma resiliente
- * Ex: "R$ 450.000,00" -> 450000; "58,5" -> 58.5; "65.5 m²" -> 65.5
+ * Ex: "R$ 450.000,00" -> 450000; "212990" -> 212990; "40.78" -> 40.78;
+ * "58,5" -> 58.5; "65.5 m²" -> 65.5
  */
 export function parseFlexibleNumber(val: unknown): number {
   if (typeof val === 'number') return isNaN(val) ? 0 : val
@@ -28,21 +31,33 @@ export function parseFlexibleNumber(val: unknown): number {
   // Remover moeda, m², espaços
   str = str.replace(/[R$\s\u00A0m²]/gi, '')
   if (!str) return 0
-
-  // Se tem vírgula e ponto (ex: 450.000,00)
-  if (str.includes(',') && str.includes('.')) {
-    // Se o ponto vem antes da vírgula (formato BR 1.234,56)
-    if (str.indexOf('.') < str.indexOf(',')) {
-      str = str.replace(/\./g, '').replace(',', '.')
+  // Valores sem separador com 4+ dígitos não têm decimal (ex: "212990")
+  const hasDot = str.includes('.')
+  const hasComma = str.includes(',')
+  if (hasDot && hasComma) {
+    // O último separador encontrado é o decimal; os demais são milhar
+    if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+      // Formato BR: 450.000,00
+      str = str.replace(/\./g, '').replace(/,/g, '.')
     } else {
-      // Formato US 1,234.56
+      // Formato US: 1,234.56
       str = str.replace(/,/g, '')
     }
-  } else if (str.includes(',')) {
-    // Apenas vírgula (58,5 ou 450000,00)
-    str = str.replace(',', '.')
+  } else if (hasComma) {
+    // Apenas vírgula: 58,5 (decimal) — mas "1,234" com 3 dígitos após é milhar
+    const parts = str.split(',')
+    if (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3) {
+      str = str.replace(/,/g, '')
+    } else {
+      str = str.replace(/,/g, '.')
+    }
+  } else if (hasDot) {
+    // Apenas ponto: 40.78 (decimal) — mas "205.990" com exatamente 3 dígitos após é milhar
+    const parts = str.split('.')
+    if (parts.length === 2 && parts[1].length === 3 && /^\d+$/.test(parts[0])) {
+      str = str.replace(/\./g, '')
+    }
   }
-
   const num = parseFloat(str)
   return isNaN(num) ? 0 : num
 }
@@ -50,11 +65,11 @@ export function parseFlexibleNumber(val: unknown): number {
 /**
  * Parse simples e robusto de CSV suportando aspas e múltiplos delimitadores (; , \t)
  */
-export function parseCsvText(text: string): RawParsedSheet {
+export function parseCsvGrid(text: string): string[][] {
   // Limpar BOM se houver
   const clean = text.replace(/^\uFEFF/, '')
   const lines = clean.split(/\r?\n/).filter((l) => l.trim().length > 0)
-  if (lines.length === 0) return { headers: [], rows: [] }
+  if (lines.length === 0) return []
 
   // Detectar delimitador baseado na primeira linha
   const firstLine = lines[0]
@@ -91,17 +106,111 @@ export function parseCsvText(text: string): RawParsedSheet {
     return res
   }
 
-  const headers = parseLine(lines[0])
-  const rows = lines.slice(1).map(parseLine)
+  return lines.map(parseLine)
+}
 
-  return { headers, rows }
+export function parseCsvText(text: string, headerRowIndex?: number): RawParsedSheet {
+  return applyHeaderRow({ rows: parseCsvGrid(text) }, headerRowIndex)
+}
+
+/** Normaliza texto para comparação de cabeçalhos (sem acento, minúsculo) */
+export function normalizeHeader(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Termos conhecidos de cabeçalho de tabela de vendas (pt-BR).
+ * Uma linha cujas células contenham vários desses termos é o cabeçalho real.
+ */
+export const HEADER_KEYWORDS = [
+  'empreendimento',
+  'unidade',
+  'tipologia',
+  'quarto',
+  'dormitorio',
+  'dorm',
+  'm2',
+  'area',
+  'metragem',
+  'status',
+  'situacao',
+  'preco',
+  'valor',
+  'bloco',
+  'torre',
+  'vaga',
+  'categoria',
+  'condicao',
+  'tabela',
+  'venda',
+  'disponivel',
+]
+
+/** Heurística: quantos "pontos" uma linha tem para ser o cabeçalho */
+function headerScore(cells: string[]): number {
+  let score = 0
+  let filled = 0
+  cells.forEach((c) => {
+    const v = String(c || '').trim()
+    if (!v) return
+    filled++
+    if (v.length > 40) return
+    if (HEADER_KEYWORDS.some((k) => normalizeHeader(v).includes(k))) score += 2
+  })
+  // Cabeçalho tem várias células curtas preenchidas, sem valores numéricos de preço
+  if (filled >= 3) score += 1
+  return score
+}
+
+/**
+ * Detecta em qual linha (0-based) está o cabeçalho real da planilha.
+ * Varre as primeiras linhas procurando termos conhecidos (EMPREENDIMENTO,
+ * UNIDADE, Tipologia, m², Status, PREÇO...) — planilhas reais costumam ter
+ * uma linha de título mesclada antes do cabeçalho.
+ */
+export function detectHeaderRowIndex(sheet: { rows: string[][] }): number {
+  let bestIdx = 0
+  let bestScore = -1
+  const limit = Math.min(sheet.rows.length, 15)
+  for (let i = 0; i < limit; i++) {
+    const score = headerScore(sheet.rows[i])
+    if (score > bestScore) {
+      bestScore = score
+      bestIdx = i
+    }
+  }
+  return bestScore >= 3 ? bestIdx : 0
+}
+
+/**
+ * Aplica a linha de cabeçalho escolhida em uma planilha já parseada.
+ * Linhas anteriores ao cabeçalho são descartadas (títulos mesclados etc.);
+ * headers = linha escolhida; rows = as linhas de dados seguintes.
+ */
+export function applyHeaderRow(
+  sheet: { rows: string[][] },
+  headerRowIndex?: number,
+): RawParsedSheet {
+  const rows = sheet.rows || []
+  const idx = headerRowIndex !== undefined ? headerRowIndex : detectHeaderRowIndex({ rows })
+  const safeIdx = Math.max(0, Math.min(idx, Math.max(rows.length - 1, 0)))
+  const width = rows.reduce((m, r) => Math.max(m, r.length), 0)
+  const headerLine = rows[safeIdx] || []
+  const headers = Array.from({ length: width }, (_, i) => (headerLine[i] || '').trim())
+  const dataRows = rows.slice(safeIdx + 1)
+  return { headers, rows: dataRows }
 }
 
 /**
  * Leitor nativo de XLSX via JSZip e XML de planilhas Office Open XML
  * Sem dependências externas pesadas (usa apenas jszip já presente no package.json).
  */
-export async function parseXlsxFile(file: File): Promise<RawParsedSheet> {
+export async function parseXlsxGrid(file: File): Promise<string[][]> {
   const arrayBuffer = await file.arrayBuffer()
   const zip = await JSZip.loadAsync(arrayBuffer)
 
@@ -180,14 +289,27 @@ export async function parseXlsxFile(file: File): Promise<RawParsedSheet> {
     }
   }
 
-  if (parsedRows.length === 0) {
-    return { headers: [], rows: [] }
-  }
+  return parsedRows
+}
 
-  return {
-    headers: parsedRows[0],
-    rows: parsedRows.slice(1),
+/** Lê o arquivo (XLSX ou CSV) devolvendo a grade bruta, sem definir cabeçalho */
+export async function parseSpreadsheetFile(
+  file: File,
+): Promise<{ rows: string[][]; sourceType: 'import_csv' | 'import_excel' }> {
+  if (/\.xlsx$/i.test(file.name)) {
+    return { rows: await parseXlsxGrid(file), sourceType: 'import_excel' }
   }
+  return { rows: parseCsvGrid(await file.text()), sourceType: 'import_csv' }
+}
+
+/**
+ * Lê o XLSX aplicando a linha de cabeçalho (detectada automaticamente ou
+ * indicada manualmente via headerRowIndex).
+ */
+export async function parseXlsxFile(file: File, headerRowIndex?: number): Promise<RawParsedSheet> {
+  const grid = await parseXlsxGrid(file)
+  if (grid.length === 0) return { headers: [], rows: [] }
+  return applyHeaderRow({ rows: grid }, headerRowIndex)
 }
 
 /**
@@ -210,6 +332,8 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
     sold_price: -1,
     unit_identifier: -1,
     status: -1,
+    block: -1,
+    development: -1,
   }
 
   headers.forEach((h, idx) => {
@@ -234,24 +358,27 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
       mapping.typology = idx
     } else if (
       mapping.private_area === -1 &&
-      (nh.includes('areaprivativa') ||
+      (nh === 'm2' ||
+        nh === 'm²' ||
+        nh.startsWith('m2 ') ||
+        nh.includes('m²') ||
+        nh.includes('areaprivativa') ||
         nh.includes('areautil') ||
         nh.includes('area') ||
-        nh.includes('m2') ||
         nh.includes('metragem'))
     ) {
       mapping.private_area = idx
     } else if (
       mapping.promotional_price === -1 &&
-      (nh.includes('promocional') || nh.includes('promo') || nh.includes('desconto'))
+      (nh.includes('promocional') ||
+        nh.includes('promo') ||
+        nh.includes('desconto') ||
+        nh.includes('condicional'))
     ) {
       mapping.promotional_price = idx
     } else if (
       mapping.sold_price === -1 &&
-      (nh.includes('vendido') ||
-        nh.includes('venda') ||
-        nh.includes('realizado') ||
-        nh.includes('fechamento'))
+      (nh.includes('vendido') || nh.includes('realizado') || nh.includes('fechamento'))
     ) {
       mapping.sold_price = idx
     } else if (
@@ -262,6 +389,18 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
         nh.includes('avaliacao'))
     ) {
       mapping.table_price = idx
+    } else if (
+      mapping.development !== undefined &&
+      mapping.development === -1 &&
+      (nh.includes('empreendimento') || nh.includes('condominio'))
+    ) {
+      mapping.development = idx
+    } else if (
+      mapping.block !== undefined &&
+      mapping.block === -1 &&
+      (nh.includes('bloco') || nh.includes('quadra'))
+    ) {
+      mapping.block = idx
     } else if (
       mapping.unit_identifier === -1 &&
       (nh.includes('unidade') ||
@@ -290,27 +429,44 @@ export function convertRowsToUnits(
   rows: string[][],
   mapping: ColumnMapping,
   defaultCategory = 'Residencial',
+  sourceFileName = '',
 ): SalesUnitItem[] {
   const result: SalesUnitItem[] = []
+  const fallbackDev = inferDevelopmentFromFileName(sourceFileName)
 
   rows.forEach((row, rowIdx) => {
     const getVal = (idx: number) => (idx >= 0 && row[idx] !== undefined ? row[idx].trim() : '')
 
     const cat = getVal(mapping.category) || defaultCategory
-    const typology = getVal(mapping.typology) || 'Padrão'
+    const typology = expandTypology(getVal(mapping.typology) || 'Padrão')
     const area = parseFlexibleNumber(getVal(mapping.private_area))
-    const tablePrice = parseFlexibleNumber(getVal(mapping.table_price))
+    let tablePrice = parseFlexibleNumber(getVal(mapping.table_price))
     const promoPrice = parseFlexibleNumber(getVal(mapping.promotional_price))
-    const soldPrice = parseFlexibleNumber(getVal(mapping.sold_price))
-    const unitId = getVal(mapping.unit_identifier) || `Unidade ${rowIdx + 1}`
+    let soldPrice = parseFlexibleNumber(getVal(mapping.sold_price))
+    const blockVal = mapping.block !== undefined ? getVal(mapping.block) : ''
+    const developmentVal = mapping.development !== undefined ? getVal(mapping.development) : ''
+    const rawUnitId = getVal(mapping.unit_identifier)
+    // Identificador da unidade: UNIDADE + BLOCO quando houver (ex.: "Bloco 2 - 101")
+    const fullUnitId = blockVal
+      ? `Bloco ${blockVal} - ${rawUnitId || `Unidade ${rowIdx + 1}`}`
+      : rawUnitId || `Unidade ${rowIdx + 1}`
     const rawStatus = getVal(mapping.status).toLowerCase()
+
+    // Sem coluna de preço vendido: status classifica o preço da tabela
+    // (VENDIDO → preço vendido; Disponível/RESERVADO → preço de tabela)
+    if (mapping.sold_price === -1 && mapping.table_price >= 0 && rawStatus) {
+      if (rawStatus.includes('vend')) {
+        soldPrice = tablePrice
+        tablePrice = 0
+      }
+    }
 
     let status: SalesUnitItem['status'] = 'disponivel'
     if (rawStatus.includes('vend')) status = 'vendida'
     else if (rawStatus.includes('reserv')) status = 'reservada'
 
     // Só inclui linha se tiver identificação ou metragem ou algum preço
-    if (area > 0 || tablePrice > 0 || promoPrice > 0 || soldPrice > 0 || unitId) {
+    if (area > 0 || tablePrice > 0 || promoPrice > 0 || soldPrice > 0 || fullUnitId) {
       result.push({
         id: `unit_${Date.now()}_${rowIdx}_${Math.random().toString(36).slice(2, 6)}`,
         category: cat,
@@ -319,11 +475,38 @@ export function convertRowsToUnits(
         table_price: tablePrice,
         promotional_price: promoPrice > 0 ? promoPrice : undefined,
         sold_price: soldPrice > 0 ? soldPrice : undefined,
-        unit_identifier: unitId,
+        unit_identifier: fullUnitId,
         status,
+        notes: developmentVal || fallbackDev || undefined,
       })
     }
   })
 
   return result
+}
+
+/** "2Q" → "2 quartos"; "3D" → "3 dormitórios"; demais mantidos como estão */
+export function expandTypology(raw: string): string {
+  const t = String(raw || '').trim()
+  const q = t.match(/^(\d+)\s*[qQ]$/)
+  if (q) return `${q[1]} quartos`
+  const d = t.match(/^(\d+)\s*[dD]$/)
+  if (d) return `${d[1]} dormitórios`
+  return t
+}
+
+/** Nome do empreendimento a partir do nome do arquivo (fallback), ex:
+ *  "Tabela Preço - Miraggio-11f03.xlsx" → "Miraggio" */
+export function inferDevelopmentFromFileName(fileName: string): string {
+  if (!fileName) return ''
+  const base = fileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_ ]?\d+$/, '')
+    .trim()
+  const parts = base
+    .split(/[-–_]/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  const candidate = parts[parts.length - 1] || base
+  return candidate.charAt(0).toUpperCase() + candidate.slice(1)
 }

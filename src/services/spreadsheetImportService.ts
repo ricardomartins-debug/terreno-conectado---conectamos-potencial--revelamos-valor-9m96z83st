@@ -1,254 +1,209 @@
 import type { SalesUnitItem } from '@/types/market'
 import {
-  parseFlexibleNumber,
+  parseSpreadsheetFile,
+  parseCsvGrid,
+  applyHeaderRow,
+  detectHeaderRowIndex,
   guessColumnMapping,
-  type RawParsedSheet,
+  convertRowsToUnits,
+  parseFlexibleNumber,
+  normalizeHeader,
   type ColumnMapping,
-} from '@/services/salesTableImportService'
+} from './salesTableImportService'
 
 // ==========================================
-// Importação centrada na planilha (Inteligência de Mercado)
-// A partir de um Excel/CSV, infere nome do empreendimento, tipologias,
-// categoria do produto e separa linhas pendentes/descartadas.
+// Importação centrada na planilha: detecção automática da linha de cabeçalho,
+// inferência de nome do empreendimento e prévia editável.
 // ==========================================
 
-export interface SmartColumnMapping extends ColumnMapping {
-  bedrooms: number // índice da coluna de dormitórios (-1 se não mapeado)
-  parking: number // índice da coluna de vagas (-1 se não mapeado)
+export interface SmartColumnMapping {
+  mapping: ColumnMapping
 }
 
 export interface ImportUnitRow extends SalesUnitItem {
-  pending: boolean // sem valor ou sem área: importada como pendente para correção
-  pending_reasons: string[]
-  source_row: number // linha original na planilha (1-based, após cabeçalho)
+  rowNumber: number
+  statusRaw: string
 }
 
 export interface ImportPreview {
+  developmentName: string
+  cityName: string
+  mapping: ColumnMapping
   units: ImportUnitRow[]
+  pendingCount: number
   discardedEmpty: number
   discardedDuplicates: number
-  inferredName: string
-  inferredCategory: string
   totalRows: number
 }
 
-const EMPTY_MAPPING: SmartColumnMapping = {
-  category: -1,
-  typology: -1,
-  private_area: -1,
-  table_price: -1,
-  promotional_price: -1,
-  sold_price: -1,
-  unit_identifier: -1,
-  status: -1,
-  bedrooms: -1,
-  parking: -1,
-}
+/** Termos que identificam a linha de cabeçalho real da planilha */
+const HEADER_TERMS = [
+  'empreendimento',
+  'unidade',
+  'tipologia',
+  'categoria',
+  'm2',
+  'm²',
+  'area',
+  'preco',
+  'valor',
+  'status',
+  'bloco',
+  'torre',
+]
 
-export function emptySmartMapping(): SmartColumnMapping {
-  return { ...EMPTY_MAPPING }
-}
+const SOLD_TERMS = ['vend', 'sold']
+const RESERVED_TERMS = ['reserv']
 
-/** Nome do empreendimento inferido do nome do arquivo (sem extensão, separadores viram espaço) */
-export function inferDevelopmentName(fileName: string): string {
-  const base = fileName.replace(/\.(xlsx|csv|xls)$/i, '').trim()
-  return base.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Empreendimento Sem Nome'
+/** Score de quantos termos de cabeçalho conhecidos a linha contém */
+function headerScore(row: string[] | undefined): number {
+  if (!row) return 0
+  let score = 0
+  for (const cell of row) {
+    const n = normalizeHeader(cell)
+    if (!n) continue
+    if (HEADER_TERMS.some((t) => n === t || n.includes(t))) score++
+  }
+  return score
 }
-
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
 
 /**
- * Mapeamento inteligente: parte do mapeamento padrão e complementa com
- * dormitórios/vagas (para compor a tipologia quando não há coluna descritiva).
+ * Varre as primeiras linhas do arquivo procurando a linha de cabeçalho real
+ * (ex.: "TABELA RESIDENCIAL MIRAGGIO" vem ANTES de EMPREENDIMENTO | BLOCO | ...).
+ * Empate: menor índice vence. Sem candidato claro: linha 1.
  */
-export function guessSmartMapping(headers: string[]): SmartColumnMapping {
-  const base = guessColumnMapping(headers)
-  const smart: SmartColumnMapping = { ...base, bedrooms: -1, parking: -1 }
-
-  headers.forEach((h, idx) => {
-    const nh = norm(h)
-    if (smart.bedrooms === -1 && (nh.includes('dorm') || nh.includes('quarto'))) {
-      smart.bedrooms = idx
-    } else if (
-      smart.parking === -1 &&
-      (nh.includes('vaga') || nh.includes('garagem') || nh.includes('parking'))
-    ) {
-      smart.parking = idx
+export function detectHeaderRow(rows: string[][]): number {
+  let best = 0
+  let bestScore = 0
+  const limit = Math.min(rows.length, 15)
+  for (let i = 0; i < limit; i++) {
+    const score = headerScore(rows[i])
+    if (score > bestScore) {
+      best = i
+      bestScore = score
     }
-  })
-
-  return smart
+  }
+  // Exige pelo menos 3 colunas reconhecidas para não confundir com linha de dados
+  return bestScore >= 3 ? best : 0
 }
 
-/** Compõe a tipologia a partir das colunas de dormitórios/área/vagas */
-function composeTypology(bedrooms: number, area: number, parking: number): string {
-  const parts: string[] = []
-  if (bedrooms > 0) parts.push(`${bedrooms} dorm${bedrooms > 1 ? 's' : ''}`)
-  if (area > 0) parts.push(`${area} m²`)
-  if (parking > 0) parts.push(`${parking} vaga${parking > 1 ? 's' : ''}`)
-  return parts.join(' / ')
-}
-
-/** Normaliza uma categoria de produto em texto livre para as categorias do CRM */
-export function normalizeCategory(raw: string, defaultCategory: string): string {
-  const n = norm(raw.trim())
-  if (!n) return defaultCategory
-
-  if (n.includes('mcmv') || n.includes('minha casa')) {
-    if (n.includes('faixa 1') || n.includes('faixa1')) return 'MCMV Faixa 1'
-    if (n.includes('faixa 2') || n.includes('faixa2')) return 'MCMV Faixa 2'
-    if (n.includes('faixa 3') || n.includes('faixa3')) return 'MCMV Faixa 3'
-    return 'MCMV Faixa 1'
-  }
-  if (n.includes('sbpe')) return 'SBPE Econômico'
-  if (n.includes('alto padrao') || n.includes('luxo') || n.includes('high')) {
-    return 'Alto Padrão'
-  }
-  if (n.includes('medio padrao') || n.includes('middle')) return 'Médio Padrão'
-  if (n.includes('lote')) {
-    return n.includes('fechad') ? 'Loteamento Fechado' : 'Loteamento Aberto'
-  }
-  if (n.includes('comercial') || n.includes('sala') || n.includes('loja')) return 'Comercial'
-  if (n.includes('economico') || n.includes('popular') || n.includes('social')) {
-    return 'SBPE Econômico'
-  }
-
-  // Texto livre: capitalizar primeira letra
-  return raw
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase())
-}
-
-/** Detecta categoria mais frequente entre as linhas (para sugerir categoria padrão) */
-export function inferDominantCategory(
-  sheet: RawParsedSheet,
-  categoryCol: number,
-  defaultCategory: string,
-): string {
-  if (categoryCol < 0) return defaultCategory
+/** Extrai o nome do empreendimento da coluna EMPREENDIMENTO (valor mais frequente) */
+export function inferDevelopmentName(rows: string[][], devCol: number): string {
+  if (devCol < 0) return ''
   const counts = new Map<string, number>()
-  let nonEmpty = 0
-  sheet.rows.forEach((row) => {
-    const raw = (row[categoryCol] || '').trim()
-    if (!raw) return
-    nonEmpty++
-    const cat = normalizeCategory(raw, defaultCategory)
-    counts.set(cat, (counts.get(cat) || 0) + 1)
-  })
-  if (nonEmpty === 0) return defaultCategory
-  let best = defaultCategory
+  for (const row of rows) {
+    const val = row?.[devCol]?.trim()
+    if (!val) continue
+    counts.set(val, (counts.get(val) || 0) + 1)
+  }
+  let best = ''
   let bestCount = 0
-  counts.forEach((count, cat) => {
+  for (const [name, count] of counts) {
     if (count > bestCount) {
-      best = cat
+      best = name
       bestCount = count
     }
-  })
+  }
   return best
 }
 
 /**
- * Constrói a prévia da importação a partir das linhas mapeadas:
- * - linhas totalmente vazias são descartadas (contadas);
- * - linhas duplicadas (mesmo identificador + tipologia + área + valor) são descartadas (contadas);
- * - linhas sem valor ou sem área são importadas como pendentes;
- * - tipologia inferida de colunas descritivas ou de dormitórios/área/vagas.
+ * Título mesclado antes do cabeçalho também serve como pista do nome
+ * (ex.: "TABELA RESIDENCIAL MIRAGGIO" → "RESIDENCIAL MIRAGGIO")
  */
-export function buildImportPreview(
-  sheet: RawParsedSheet,
-  mapping: SmartColumnMapping,
-  options: { fileName: string; defaultCategory: string },
-): ImportPreview {
-  const { fileName, defaultCategory } = options
-  const units: ImportUnitRow[] = []
-  let discardedEmpty = 0
-  let discardedDuplicates = 0
-  const seen = new Set<string>()
+export function stripTableWord(name: string): string {
+  return name
+    .replace(/tabela\s*(residencial|de\s*pre[çc]os?)?\s*(de|do)?\s*/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
 
-  sheet.rows.forEach((row, rowIdx) => {
-    const getVal = (idx: number) => (idx >= 0 && row[idx] !== undefined ? row[idx].trim() : '')
+/** Classifica a unidade pelo Status: VENDIDO → vendida, RESERVADO → reservada */
+export function normalizeCategory(rawStatus: string): SalesUnitItem['status'] {
+  const s = normalizeHeader(rawStatus)
+  if (SOLD_TERMS.some((t) => s.includes(t))) return 'vendida'
+  if (RESERVED_TERMS.some((t) => s.includes('reserv'))) return 'reservada'
+  return 'disponivel'
+}
 
-    const area = parseFlexibleNumber(getVal(mapping.private_area))
-    const tablePrice = parseFlexibleNumber(getVal(mapping.table_price))
-    const promoPrice = parseFlexibleNumber(getVal(mapping.promotional_price))
-    const soldPrice = parseFlexibleNumber(getVal(mapping.sold_price))
-    const bedrooms = parseFlexibleNumber(getVal(mapping.bedrooms))
-    const parking = parseFlexibleNumber(getVal(mapping.parking))
-    const unitId = getVal(mapping.unit_identifier)
-
-    // Linha totalmente vazia (sem nenhum dado relevante em nenhuma célula)
-    const hasAnyData = row.some((cell) => cell && cell.trim().length > 0)
-    if (!hasAnyData) {
-      discardedEmpty++
-      return
-    }
-
-    const hasAnyValue = tablePrice > 0 || promoPrice > 0 || soldPrice > 0
-    if (!hasAnyValue && area <= 0 && !unitId && bedrooms <= 0) {
-      // Linha com algum texto solto, mas sem nada que caracterize uma unidade
-      discardedEmpty++
-      return
-    }
-
-    // Tipologia: coluna descritiva tem prioridade; senão, compõe de dorms/área/vagas
-    const rawTypology = getVal(mapping.typology)
-    const typology =
-      rawTypology ||
-      composeTypology(bedrooms, area, parking) ||
-      (unitId ? `Unidade ${unitId}` : 'Padrão')
-
-    const rawCat = getVal(mapping.category)
-    const category = normalizeCategory(rawCat, defaultCategory)
-
-    // Duplicata: mesmo identificador + tipologia + área + valor de tabela
-    const dedupeKey = `${norm(unitId)}|${norm(typology)}|${area}|${tablePrice}`
-    if (seen.has(dedupeKey)) {
-      discardedDuplicates++
-      return
-    }
-    seen.add(dedupeKey)
-
-    const rawStatus = getVal(mapping.status).toLowerCase()
-    let status: SalesUnitItem['status'] = 'disponivel'
-    if (rawStatus.includes('vend')) status = 'vendida'
-    else if (rawStatus.includes('reserv')) status = 'reservada'
-
-    const pendingReasons: string[] = []
-    if (!hasAnyValue) pendingReasons.push('Sem valor')
-    if (area <= 0) pendingReasons.push('Sem área')
-
-    units.push({
-      id: `unit_${Date.now()}_${rowIdx}_${Math.random().toString(36).slice(2, 6)}`,
-      category,
-      typology,
-      private_area: area,
-      table_price: tablePrice,
-      promotional_price: promoPrice > 0 ? promoPrice : undefined,
-      sold_price: soldPrice > 0 ? soldPrice : undefined,
-      unit_identifier: unitId || `Unidade ${rowIdx + 1}`,
-      status,
-      pending: pendingReasons.length > 0,
-      pending_reasons: pendingReasons,
-      source_row: rowIdx + 1,
-    })
-  })
-
+export function emptySmartMapping(): ColumnMapping {
   return {
-    units,
-    discardedEmpty,
-    discardedDuplicates,
-    inferredName: inferDevelopmentName(fileName),
-    inferredCategory: inferDominantCategory(sheet, mapping.category, defaultCategory),
-    totalRows: sheet.rows.length,
+    category: -1,
+    typology: -1,
+    private_area: -1,
+    table_price: -1,
+    promotional_price: -1,
+    sold_price: -1,
+    unit_identifier: -1,
+    status: -1,
+    block: -1,
+    development: -1,
   }
 }
 
-/** Converte a prévia editada em unidades finais para gravar (remove marcação interna) */
-export function previewToUnits(units: ImportUnitRow[]): SalesUnitItem[] {
-  return units.map((u) => ({ ...u }))
+/**
+ * Constrói a prévia completa da importação a partir da grade bruta:
+ * aplica a linha de cabeçalho, infere mapeamento, nome, unidades e contagens.
+ */
+export function buildImportPreview(
+  grid: string[][],
+  headerRowIndex: number,
+  defaultCategory = 'Residencial',
+): ImportPreview {
+  const safeRows = grid.filter((r) => Array.isArray(r) && r.some((c) => (c || '').trim()))
+
+  // 1) Cabeçalho (detectado automaticamente ou escolhido pelo usuário)
+  const sheet = applyHeaderRow({ rows: safeRows }, headerRowIndex)
+  const mapping = guessColumnMapping(sheet.headers)
+
+  // 2) Nome do empreendimento: coluna EMPREENDIMENTO > título acima do cabeçalho > arquivo
+  const fromColumn = inferDevelopmentName(safeRows, mapping.development)
+  const titleRow = headerRowIndex > 0 ? safeRows[0] : undefined
+  const fromTitle = titleRow ? stripTableWord(titleRow.find((c) => (c || '').trim()) || '') : ''
+  const developmentName = fromColumn || fromTitle || 'Empreendimento'
+
+  // 3) Unidades: convertidas com classificação por status
+  const units = convertRowsToUnits(sheet.rows, mapping, defaultCategory, '')
+  const importRows: ImportUnitRow[] = units.map((u, i) => {
+    const rowData = sheet.rows[i]
+    return {
+      ...u,
+      rowNumber: i + 1,
+      statusRaw: rowData ? (rowData[mapping.status] || '').trim() : '',
+    }
+  })
+
+  // 4) Contagens: pendentes (sem metragem ou sem preço), vazias e duplicadas
+  const seen = new Set<string>()
+  let duplicates = 0
+  let pendingCount = 0
+  for (const u of importRows) {
+    const key = `${u.unit_identifier}|${u.private_area}|${u.table_price || ''}|${u.sold_price || ''}`
+    if (seen.has(key)) duplicates++
+    else seen.add(key)
+    const hasPrice = (u.table_price || 0) > 0 || (u.sold_price || 0) > 0
+    if (!hasPrice || u.private_area <= 0) pendingCount++
+  }
+
+  // Linhas totalmente vazias (presentes na grade, sem célula preenchida)
+  const discardedEmpty = grid.length - safeRows.length
+
+  return {
+    developmentName,
+    cityName: '',
+    mapping,
+    units: importRows,
+    pendingCount,
+    discardedEmpty,
+    discardedDuplicates: duplicates,
+    totalRows: safeRows.length,
+  }
 }
+
+/** Converte a prévia em unidades finais (já classificadas por status) */
+export function previewToUnits(preview: ImportPreview): SalesUnitItem[] {
+  return preview.units.map(({ rowNumber: _r, statusRaw: _s, ...rest }) => rest)
+}
+
+/** Conversão de número tolerante reexportada para uso no modal */
+export { parseFlexibleNumber }

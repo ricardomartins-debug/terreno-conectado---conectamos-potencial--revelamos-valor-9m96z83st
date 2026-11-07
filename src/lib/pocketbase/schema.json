@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:21:27.274Z",
+  "generatedAt": "2026-11-07T23:40:31.051Z",
   "collections": [
     {
       "name": "users",
@@ -1640,6 +1640,74 @@
       "indexes": [
         "CREATE INDEX idx_sales_tables_dev ON development_sales_tables (development_id)",
         "CREATE INDEX idx_sales_tables_date ON development_sales_tables (reference_date)"
+      ]
+    },
+    {
+      "name": "municipalities",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.is_master = true)",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.is_master = true)",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.is_master = true)"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "uf",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "population",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mcmv_faixa2_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mcmv_faixa3_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mcmv_faixa4_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_municipalities_name_uf ON municipalities (name, uf)",
+        "CREATE INDEX idx_municipalities_uf ON municipalities (uf)",
+        "CREATE INDEX idx_municipalities_population ON municipalities (population)"
       ]
     }
   ]

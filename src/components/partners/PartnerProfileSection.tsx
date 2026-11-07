@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Plus, X } from 'lucide-react'
+import { MunicipalityAutocomplete } from '@/components/municipalities/MunicipalityAutocomplete'
 
 // Perfil do Parceiro — grupos de seleção múltipla (checkbox) + praças de atuação.
 // Usado no PartnerModal e na exibição de resumo em listagens/detalhes.
@@ -177,18 +178,18 @@ export function PartnerProfileSection({
           </div>
           {!disabled && (
             <div className="flex items-center gap-1.5">
-              <Input
+              <MunicipalityAutocomplete
                 placeholder="Ex: Curitiba/PR"
                 value={newRegion}
-                onChange={(e) => setNewRegion(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleAddRegion()
+                onInputChange={setNewRegion}
+                onSelect={(name, pickedUf) => {
+                  const value = pickedUf ? `${name}/${pickedUf}` : name
+                  if (!operatingRegions.some((r) => r.toLowerCase() === value.toLowerCase())) {
+                    onRegionsChange([...operatingRegions, value])
                   }
+                  setNewRegion('')
                 }}
-                className="h-8 text-xs bg-white"
-                disabled={disabled}
+                className="flex-1"
               />
               <Button
                 type="button"

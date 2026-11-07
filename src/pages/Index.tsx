@@ -12,6 +12,7 @@ import { SettingsView } from '@/components/views/SettingsView'
 import { OwnersView, TasksView, ReportsView } from '@/components/views/OtherViews'
 import { EmailHistoryView } from '@/components/views/EmailHistoryView'
 import { UsersView } from '@/components/views/UsersView'
+import { MunicipalitiesView } from '@/components/views/MunicipalitiesView'
 import { PartnersPortalView } from '@/components/views/PartnersPortalView'
 import { PartnerModal } from '@/components/partners/PartnerModal'
 import { PartnerImportModal } from '@/components/partners/PartnerImportModal'
@@ -372,6 +373,8 @@ export default function Index() {
           )}
 
           {currentTab === 'users' && isMaster && <UsersView />}
+
+          {currentTab === 'municipalities' && !isPartner && <MunicipalitiesView />}
         </div>
       </main>
 

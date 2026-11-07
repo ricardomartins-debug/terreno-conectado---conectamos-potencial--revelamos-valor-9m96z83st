@@ -4,6 +4,7 @@ import { landsService } from '@/services/crmService'
 import { calculateSqmPrice, calculateReferencePrice, safeJsonParse } from '@/lib/formatters'
 import { OwnersFormSection } from './OwnersFormSection'
 import { PartnersFormSection } from './PartnersFormSection'
+import { MunicipalityAutocomplete } from '@/components/municipalities/MunicipalityAutocomplete'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import {
@@ -723,12 +724,15 @@ export function LandFormModal({
 
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-700 font-semibold">Cidade *</Label>
-                    <Input
+                    <MunicipalityAutocomplete
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
+                      uf={state}
+                      onInputChange={(v) => setCity(v)}
+                      onSelect={(name, pickedUf) => {
+                        setCity(name)
+                        setState(pickedUf)
+                      }}
                       placeholder="Ex: Campinas"
-                      className="h-8 text-xs bg-white border-slate-200"
-                      required
                     />
                   </div>
 

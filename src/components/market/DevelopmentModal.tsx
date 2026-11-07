@@ -20,6 +20,7 @@ import {
 import { MapPin, Building2, ExternalLink, Loader2 } from 'lucide-react'
 import type { Development, DevelopmentStage } from '@/types/market'
 import { geocodeAddress } from '@/services/geoService'
+import { MunicipalityAutocomplete } from '@/components/municipalities/MunicipalityAutocomplete'
 import { toast } from '@/hooks/use-toast'
 
 interface DevelopmentModalProps {
@@ -242,12 +243,15 @@ export function DevelopmentModal({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="space-y-1">
               <Label htmlFor="dev-city">Cidade *</Label>
-              <Input
+              <MunicipalityAutocomplete
                 id="dev-city"
                 value={formData.city || ''}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                uf={formData.state || undefined}
+                onInputChange={(v) => setFormData({ ...formData, city: v })}
+                onSelect={(name, pickedUf) =>
+                  setFormData({ ...formData, city: name, state: pickedUf })
+                }
                 placeholder="Ex.: Campinas"
-                required
               />
             </div>
             <div className="space-y-1">

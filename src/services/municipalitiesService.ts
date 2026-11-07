@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import { extractFieldErrors } from '@/lib/pocketbase/errors'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
 
 /** Registro da coleção municipalities (base carregada só por importação do usuário). */
 export interface MunicipalityRecord {
@@ -150,7 +150,7 @@ export async function importMunicipalities(
       summary.errorDetails.push({
         row: i + 1,
         name: `lote ${Math.floor(i / CHUNK) + 1}`,
-        message: extractFieldErrors(err) || 'Falha de rede no lote',
+        message: getErrorMessage(err),
       })
     }
     onProgress?.(Math.min(i + CHUNK, items.length), items.length)

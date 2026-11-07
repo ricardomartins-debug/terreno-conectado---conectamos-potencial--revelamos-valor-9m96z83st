@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import {
   LayoutDashboard,
   KanbanSquare,
+  MapPinned,
   Map,
   ListFilter,
   Users2,
@@ -38,6 +39,7 @@ export type NavTab =
   | 'partners_portal'
   | 'settings'
   | 'users'
+  | 'municipalities'
 
 interface AppSidebarProps {
   currentTab: NavTab
@@ -116,6 +118,13 @@ export function AppSidebar({
       hideForPartner: true,
     },
     {
+      id: 'municipalities' as NavTab,
+      label: 'Municípios',
+      icon: MapPinned,
+      hideForPartner: true,
+      adminGestorOnly: true,
+    },
+    {
       id: 'email_history' as NavTab,
       label: 'Histórico de E-mails',
       icon: Mail,
@@ -129,7 +138,16 @@ export function AppSidebar({
     },
   ]
 
-  const navItems = isPartner ? allNavItems.filter((item) => !item.hideForPartner) : allNavItems
+  const navItems = (
+    isPartner ? allNavItems.filter((item) => !item.hideForPartner) : allNavItems
+  ).filter(
+    (item) =>
+      !(
+        'adminGestorOnly' in item &&
+        item.adminGestorOnly &&
+        !(role === 'admin' || role === 'gestor' || isMaster)
+      ),
+  )
 
   // Aba "Usuários" existe somente para o acesso mãe (Administrador principal).
   const masterNavItems = isMaster

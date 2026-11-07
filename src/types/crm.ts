@@ -39,6 +39,11 @@ export interface PartnerRecord {
   allowed_stages?: string[] | string
   allowed_land_ids?: string[] | string
   land_permissions?: Record<string, PartnerActionPermission> | string
+  // Perfil do Parceiro (listas gravadas como JSON na coleção partners)
+  interest_areas?: string[] | string
+  segments?: string[] | string
+  products?: string[] | string
+  operating_regions?: string[] | string
   created: string
   updated: string
 }

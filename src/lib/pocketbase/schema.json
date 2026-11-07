@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T23:51:32.171Z",
+  "generatedAt": "2026-11-07T23:21:27.274Z",
   "collections": [
     {
       "name": "users",
@@ -1069,6 +1069,30 @@
         {
           "name": "company",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interest_areas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "segments",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "products",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "operating_regions",
+          "type": "json",
           "required": false,
           "system": false
         }

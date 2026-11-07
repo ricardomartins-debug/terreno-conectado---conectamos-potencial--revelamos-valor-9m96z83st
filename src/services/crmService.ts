@@ -362,6 +362,11 @@ export const partnersService = {
     if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
       payload.land_permissions = JSON.stringify(payload.land_permissions)
     }
+    for (const f of ['interest_areas', 'segments', 'products', 'operating_regions'] as const) {
+      if (Array.isArray(payload[f])) {
+        payload[f] = JSON.stringify(payload[f])
+      }
+    }
     return await pb.collection('partners').create<PartnerRecord>(payload)
   },
 
@@ -375,6 +380,11 @@ export const partnersService = {
     }
     if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
       payload.land_permissions = JSON.stringify(payload.land_permissions)
+    }
+    for (const f of ['interest_areas', 'segments', 'products', 'operating_regions'] as const) {
+      if (Array.isArray(payload[f])) {
+        payload[f] = JSON.stringify(payload[f])
+      }
     }
     return await pb.collection('partners').update<PartnerRecord>(id, payload)
   },

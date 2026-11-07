@@ -1,8 +1,14 @@
 import React, { useState } from 'react'
 import type { PartnerRecord, Stage, Land, PartnerActionPermission } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
-import { partnersService } from '@/services/crmService'
+import { partnersService, settingsService } from '@/services/crmService'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
+import {
+  PartnerProfileSection,
+  DEFAULT_PRODUCT_OPTIONS,
+} from '@/components/partners/PartnerProfileSection'
+import { MapPin } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -69,6 +75,7 @@ export function PartnerModal({
   lands,
 }: PartnerModalProps) {
   const { toast } = useToast()
+  const { canEdit: canEditProfile } = useAuth()
   const isEditing = Boolean(partner?.id)
 
   const [activeTab, setActiveTab] = useState<'info' | 'permissions' | 'access'>('info')
@@ -98,6 +105,32 @@ export function PartnerModal({
   const [loginPassword, setLoginPassword] = useState('')
   const [isSavingUser, setIsSavingUser] = useState(false)
 
+  // Perfil do Parceiro (listas múltiplas + praças)
+  const [interestAreas, setInterestAreas] = useState<string[]>([])
+  const [profileSegments, setProfileSegments] = useState<string[]>([])
+  const [profileProducts, setProfileProducts] = useState<string[]>([])
+  const [operatingRegions, setOperatingRegions] = useState<string[]>([])
+  const [productOptions, setProductOptions] = useState<string[]>([...DEFAULT_PRODUCT_OPTIONS])
+
+  // Carrega categorias de produto do CRM (mesma fonte usada pela análise de mercado)
+  React.useEffect(() => {
+    if (!isOpen) return
+    let cancelled = false
+    settingsService
+      .getProductOptions()
+      .then((opts) => {
+        if (!cancelled && Array.isArray(opts?.categories) && opts.categories.length > 0) {
+          setProductOptions(opts.categories)
+        }
+      })
+      .catch(() => {
+        /* mantém defaults */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen])
+
   // Inicializar estado quando o modal abre ou parceiro muda
   React.useEffect(() => {
     if (isOpen) {
@@ -111,6 +144,15 @@ export function PartnerModal({
         setNotes(partner.notes || '')
         setIsActive(partner.is_active !== false)
         setDefaultPermission(partner.default_permission || 'view')
+
+        const pAreas = safeJsonParse<string[]>(partner.interest_areas, [])
+        const pSegments = safeJsonParse<string[]>(partner.segments, [])
+        const pProducts = safeJsonParse<string[]>(partner.products, [])
+        const pRegions = safeJsonParse<string[]>(partner.operating_regions, [])
+        setInterestAreas(pAreas)
+        setProfileSegments(pSegments)
+        setProfileProducts(pProducts)
+        setOperatingRegions(pRegions)
 
         const pStages = safeJsonParse<string[]>(partner.allowed_stages, [])
         const pLands = safeJsonParse<string[]>(partner.allowed_land_ids, [])
@@ -138,6 +180,10 @@ export function PartnerModal({
         setSelectedStageIds([])
         setSelectedLandIds([])
         setLandSpecificPerms({})
+        setInterestAreas([])
+        setProfileSegments([])
+        setProfileProducts([])
+        setOperatingRegions([])
         setLoginEmail('')
         setLoginPassword('')
       }
@@ -242,6 +288,10 @@ export function PartnerModal({
         allowed_stages: selectedStageIds,
         allowed_land_ids: selectedLandIds,
         land_permissions: landSpecificPerms,
+        interest_areas: interestAreas,
+        segments: profileSegments,
+        products: profileProducts,
+        operating_regions: operatingRegions,
       }
 
       let saved: PartnerRecord
@@ -523,6 +573,49 @@ export function PartnerModal({
                   </div>
                   <Switch checked={isActive} onCheckedChange={setIsActive} />
                 </div>
+              </div>
+
+              {/* PERFIL DO PARCEIRO — áreas, segmentos, produtos e praças de atuação */}
+              <div className="space-y-3 sm:col-span-2">
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="w-7 h-7 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Perfil do Parceiro</h4>
+                    <p className="text-[11px] text-slate-500">
+                      Marque os tamanhos de área, segmentos e produtos de interesse e cadastre as
+                      praças de atuação (cidades + estado).
+                    </p>
+                  </div>
+                </div>
+                <PartnerProfileSection
+                  interestAreas={interestAreas}
+                  segments={profileSegments}
+                  products={profileProducts}
+                  operatingRegions={operatingRegions}
+                  onToggleArea={(v) =>
+                    setInterestAreas((prev) =>
+                      prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
+                    )
+                  }
+                  onToggleSegment={(v) =>
+                    setProfileSegments((prev) =>
+                      prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
+                    )
+                  }
+                  onToggleProduct={(v) =>
+                    setProfileProducts((prev) =>
+                      prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
+                    )
+                  }
+                  onClearAreas={() => setInterestAreas([])}
+                  onClearSegments={() => setProfileSegments([])}
+                  onClearProducts={() => setProfileProducts([])}
+                  onRegionsChange={setOperatingRegions}
+                  productOptions={productOptions}
+                  disabled={!canEditProfile}
+                />
               </div>
             </TabsContent>
 

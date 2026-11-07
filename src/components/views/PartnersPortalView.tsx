@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import type { Land, PartnerRecord, Stage } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
+import { PartnerProfileSummary } from '@/components/partners/PartnerProfileSection'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -257,6 +258,9 @@ export function PartnersPortalView({
                         </span>
                       </div>
                     </div>
+
+                    {/* Perfil do Parceiro (áreas, segmentos, produtos e praças) */}
+                    <PartnerProfileSummary partner={partner} />
 
                     {/* Resumo de Liberação (Etapas + Individuais) */}
                     {(allowedStages.length > 0 || allowedLandIds.length > 0) && (

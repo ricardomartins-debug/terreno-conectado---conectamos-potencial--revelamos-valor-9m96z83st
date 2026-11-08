@@ -132,19 +132,22 @@
 
 @layer utilities {
   .bg-brand-papel {
-    background-color: #f2efe8;
+    background-color: #d6cfc0;
   }
   .bg-brand-papel-light {
-    background-color: #faf8f5;
+    background-color: #e5e0d5;
   }
   .bg-brand-papel-dark {
-    background-color: #e5e1d8;
+    background-color: #c5bdac;
+  }
+  .bg-brand-surface {
+    background-color: #e5e0d5;
   }
   .text-brand-grafite {
     color: #1c1c1c;
   }
   .text-brand-grafite-muted {
-    color: #6e685c;
+    color: #5c564b;
   }
   .text-brand-terracota {
     color: #b4552d;
@@ -153,27 +156,27 @@
     background-color: #b4552d;
   }
   .border-brand-line {
-    border-color: rgba(28, 28, 28, 0.12);
+    border-color: rgba(28, 28, 28, 0.14);
   }
   .border-brand-line-strong {
-    border-color: rgba(28, 28, 28, 0.2);
+    border-color: rgba(28, 28, 28, 0.25);
   }
 
   /* Aliases legados */
   .bg-brand-bg {
-    background-color: #f2efe8;
+    background-color: #d6cfc0;
   }
   .bg-brand-raised {
-    background-color: #faf8f5;
+    background-color: #e5e0d5;
   }
   .bg-brand-inset {
-    background-color: #ebe7df;
+    background-color: #cbc4b4;
   }
   .text-brand-ivory {
     color: #1c1c1c;
   }
   .text-brand-muted {
-    color: #6e685c;
+    color: #5c564b;
   }
   .text-brand-orange {
     color: #b4552d;
@@ -183,9 +186,9 @@
   }
 }
 
-/* Página de login: hero claro Papel da marca, com grade sutil e brilho terracota */
+/* Página de login: hero em bege escuro #D6CFC0 da marca, com grade sutil e brilho terracota */
 .login-hero {
-  background-color: #f2efe8;
+  background-color: #d6cfc0;
   background-image:
     radial-gradient(ellipse 60% 50% at 70% 20%, rgba(180, 85, 45, 0.08), transparent 70%),
     linear-gradient(180deg, rgba(28, 28, 28, 0.04) 1px, transparent 1px),

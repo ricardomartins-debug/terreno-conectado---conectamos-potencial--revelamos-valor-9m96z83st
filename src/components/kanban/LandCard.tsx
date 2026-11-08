@@ -43,7 +43,7 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
       onDragStart={(e) => onDragStart(e, land.id)}
       onClick={onClick}
       style={{
-        borderLeftColor: stage?.color || '#3B82F6',
+        borderLeftColor: stage?.color || '#B4552D',
         borderLeftWidth: '4px',
       }}
       className="group relative bg-white/95 rounded-xl border border-brand-line hover:border-brand-terracota hover:shadow-md p-3.5 pl-3 shadow-2xs transition-all duration-150 cursor-pointer select-none overflow-hidden"

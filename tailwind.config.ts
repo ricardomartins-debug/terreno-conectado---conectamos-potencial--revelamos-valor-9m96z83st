@@ -6,33 +6,31 @@ import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
 
 /* ============================================================
    Terreno Conectado (by SOMA Inteligência Imobiliária)
-   Tema claro oficial da marca:
-   - Papel: #F2EFE8 (fundo creme/off-white de todas as telas)
-   - Grafite: #1C1C1C (texto/elementos escuros)
-   - Terracota: #B4552D (cor de destaque: botões primários, links,
-     estados ativos, badges, focos)
+   Paleta oficial da marca:
+   - Fundo geral: #D6CFC0 (bege escuro)
+   - Cards e superfícies: #E5E0D5 (destaque sobre o fundo)
+   - Preto sólido: #1C1C1C (sidebar, botões primários, cabeçalhos de tabela e títulos)
+   - Terracota: #B4552D (apenas destaque: links, badges, estados ativos, focos)
 
    Remapeamento:
    As paletas de cinza (slate, gray, zinc, stone, neutral) são
-   calibradas numa escala quente baseada no Grafite #1C1C1C e
-   Papel #F2EFE8 (50 = mais claro → 950 = mais escuro).
-   As paletas de ação herdadas (blue, indigo, sky, cyan, violet,
-   purple) apontam para a família Terracota #B4552D.
+   calibradas na escala quente de contraste (superfície #E5E0D5,
+   fundo #D6CFC0 e texto #1C1C1C).
    ============================================================ */
 
 const tc = (hex: string) => ({ DEFAULT: hex })
 
 const neutrals: Record<string, string> = {
-  50: '#FAF8F5',
-  100: '#F2EFE8', // Papel base
-  200: '#E5E1D8',
-  300: '#D4CEBF',
-  400: '#A8A190',
-  500: '#7A7465',
-  600: '#544F44',
-  700: '#38342C',
-  800: '#26231E',
-  900: '#1C1C1C', // Grafite base
+  50: '#EFEBE2',
+  100: '#E5E0D5', // Cards / Superfícies
+  200: '#D6CFC0', // Fundo geral Bege Escuro
+  300: '#C2BAAA',
+  400: '#9E9685',
+  500: '#756D5F',
+  600: '#544D42',
+  700: '#38332B',
+  800: '#26221C',
+  900: '#1C1C1C', // Preto / Grafite sólido
   950: '#121212',
 }
 
@@ -130,27 +128,30 @@ export default {
 
         /* ---- Paleta oficial da marca ---- */
         brand: {
-          papel: tc('#F2EFE8'),
-          'papel-light': tc('#FAF8F5'),
-          'papel-card': tc('#FAF8F5'),
-          'papel-dark': tc('#E5E1D8'),
+          papel: tc('#D6CFC0'), // Fundo geral bege escuro
+          'papel-light': tc('#E5E0D5'), // Cards e superfícies
+          'papel-card': tc('#E5E0D5'),
+          'papel-dark': tc('#C5BDAC'),
+          bege: tc('#D6CFC0'),
+          surface: tc('#E5E0D5'),
+          preto: tc('#1C1C1C'),
           grafite: tc('#1C1C1C'),
-          'grafite-muted': tc('#6E685C'),
+          'grafite-muted': tc('#5C564B'),
           terracota: tc('#B4552D'),
-          'terracota-hover': tc('#A14A24'),
+          'terracota-hover': tc('#9C4522'),
           'terracota-active': tc('#873B1B'),
           'terracota-light': tc('#FAF1ED'),
-          line: 'rgba(28, 28, 28, 0.12)',
-          'line-strong': 'rgba(28, 28, 28, 0.20)',
+          line: 'rgba(28, 28, 28, 0.14)',
+          'line-strong': 'rgba(28, 28, 28, 0.26)',
 
           /* Aliases de compatibilidade */
-          bg: tc('#F2EFE8'),
-          raised: tc('#FAF8F5'),
-          inset: tc('#EBE7DF'),
+          bg: tc('#D6CFC0'),
+          raised: tc('#E5E0D5'),
+          inset: tc('#CBC4B4'),
           ivory: tc('#1C1C1C'),
-          muted: tc('#6E685C'),
+          muted: tc('#5C564B'),
           orange: tc('#B4552D'),
-          'orange-hover': tc('#A14A24'),
+          'orange-hover': tc('#9C4522'),
           amber: tc('#B4552D'),
         },
 
@@ -160,7 +161,7 @@ export default {
         zinc: neutrals,
         stone: neutrals,
         neutral: neutrals,
-        white: { DEFAULT: '#FAF8F5' },
+        white: { DEFAULT: '#E5E0D5' },
         black: { DEFAULT: '#1C1C1C' },
         blue: terracotaAction,
         indigo: terracotaAction,

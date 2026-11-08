@@ -326,11 +326,11 @@ export function MarketIntelligenceView({
       {/* Cabeçalho Superior da Página */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-            <Building2 className="w-7 h-7 text-indigo-600" />
+          <h1 className="text-2xl font-bold tracking-tight text-[#1C1C1C] flex items-center gap-2.5">
+            <Building2 className="w-7 h-7 text-brand-terracota" />
             Inteligência de Mercado
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-brand-grafite-muted mt-1">
             Pesquisa imobiliária, tabelas de vendas por produto e análise de preços por metro
             quadrado da região.
           </p>
@@ -343,9 +343,9 @@ export function MarketIntelligenceView({
               variant="outline"
               size="sm"
               onClick={onNavigateToMap}
-              className="gap-1.5 text-xs"
+              className="gap-1.5 text-xs border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel"
             >
-              <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+              <MapPin className="w-3.5 h-3.5 text-brand-terracota" />
               Ver no Mapa de Terrenos
             </Button>
           )}
@@ -356,9 +356,9 @@ export function MarketIntelligenceView({
                 type="button"
                 size="sm"
                 onClick={() => setSpreadsheetModalOpen(true)}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs"
+                className="border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel border gap-1.5 text-xs font-medium"
               >
-                <FileSpreadsheet className="w-4 h-4" />
+                <FileSpreadsheet className="w-4 h-4 text-brand-terracota" />
                 Importar Planilha
               </Button>
               <Button
@@ -368,9 +368,9 @@ export function MarketIntelligenceView({
                   setSelectedDevForEdit(null)
                   setDevModalOpen(true)
                 }}
-                className="bg-brand-terracota hover:bg-brand-terracota-hover text-white gap-1.5 text-xs shadow-2xs"
+                className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold gap-1.5 text-xs shadow-2xs border border-neutral-800"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 text-brand-terracota" />
                 Novo Empreendimento
               </Button>
             </>
@@ -379,17 +379,19 @@ export function MarketIntelligenceView({
       </div>
 
       {/* Seletor de Modo: Empreendimentos vs Análise de Valores Médios */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-brand-line pb-2">
         <button
           type="button"
           onClick={() => setActiveTab('developments')}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
             activeTab === 'developments'
-              ? 'bg-brand-terracota text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[#1C1C1C] text-white shadow-sm'
+              : 'text-brand-grafite hover:bg-brand-surface'
           }`}
         >
-          <Building2 className="w-4 h-4" />
+          <Building2
+            className={`w-4 h-4 ${activeTab === 'developments' ? 'text-brand-terracota' : ''}`}
+          />
           <span>Empreendimentos Cadastrados ({developments.length})</span>
         </button>
 
@@ -398,11 +400,13 @@ export function MarketIntelligenceView({
           onClick={() => setActiveTab('analysis')}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
             activeTab === 'analysis'
-              ? 'bg-brand-terracota text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+              ? 'bg-[#1C1C1C] text-white shadow-sm'
+              : 'text-brand-grafite hover:bg-brand-surface'
           }`}
         >
-          <TrendingUp className="w-4 h-4" />
+          <TrendingUp
+            className={`w-4 h-4 ${activeTab === 'analysis' ? 'text-brand-terracota' : ''}`}
+          />
           <span>Análise de Valor Médio por Região</span>
         </button>
       </div>

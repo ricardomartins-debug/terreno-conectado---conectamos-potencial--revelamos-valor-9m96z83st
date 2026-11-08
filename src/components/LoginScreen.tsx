@@ -55,7 +55,7 @@ export function LoginScreen() {
           </p>
         </div>
 
-        <Card className="border-brand-line bg-brand-papel-light shadow-md">
+        <Card className="border-brand-line bg-brand-surface shadow-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-xl font-semibold text-brand-grafite">
               Acessar Sistema
@@ -84,7 +84,7 @@ export function LoginScreen() {
                     placeholder="seu.email@somainteligencia.com.br"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
+                    className="pl-9 bg-white/90 border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
                     required
                   />
                 </div>
@@ -101,7 +101,7 @@ export function LoginScreen() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
+                    className="pl-9 bg-white/90 border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
                     required
                   />
                 </div>
@@ -109,12 +109,12 @@ export function LoginScreen() {
 
               <Button
                 type="submit"
-                className="w-full bg-brand-terracota hover:bg-brand-terracota-hover text-white font-medium transition-all shadow-xs"
+                className="w-full bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold transition-all shadow-xs"
                 disabled={loading}
               >
                 {loading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-brand-terracota" />
                     Entrando no sistema...
                   </>
                 ) : (
@@ -130,7 +130,7 @@ export function LoginScreen() {
                   Inicial
                 </div>
                 <p className="mb-2">Usuário padrão configurado na plataforma Skip Cloud:</p>
-                <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-brand-line text-brand-grafite font-mono text-[11px]">
+                <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded border border-brand-line text-brand-grafite font-mono text-[11px]">
                   <span>ricardos.martins@hotmail.com</span>
                   <button
                     type="button"

@@ -56,17 +56,17 @@ export function FilterBar({
     filters.maxPrice
 
   return (
-    <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs mb-4 space-y-3">
+    <div className="bg-brand-surface border border-brand-line rounded-2xl p-3 shadow-2xs mb-4 space-y-3">
       {/* Linha Principal de Busca e Filtros Imediatos */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
         {/* Barra de Pesquisa Global */}
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-brand-grafite-muted" />
           <Input
             placeholder="Buscar por código, nome, endereço, cidade, proprietário ou parceiro..."
             value={filters.search}
             onChange={(e) => onChange({ ...filters, search: e.target.value })}
-            className="pl-9 bg-slate-50 border-slate-200 text-sm h-9 focus:bg-white"
+            className="pl-9 bg-white/90 border-brand-line text-sm h-9 text-brand-grafite placeholder:text-brand-grafite-muted/60"
           />
           {filters.search && (
             <button

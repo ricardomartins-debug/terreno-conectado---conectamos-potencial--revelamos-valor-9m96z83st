@@ -196,14 +196,14 @@ export function KanbanBoard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl font-bold tracking-tight text-[#1C1C1C]">
               {isPartner ? 'Carteira Liberada' : 'Painel de Terrenos'}
             </h2>
-            <span className="text-xs font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-semibold bg-[#1C1C1C] text-white px-2 py-0.5 rounded-full">
               {isPartner ? 'Portal do Parceiro' : 'Kanban'}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             {isPartner
               ? 'Terrenos e oportunidades liberadas para sua visualização e análise técnica.'
               : 'Acompanhe o funil de prospecção, estudos técnicos, negociação e landbank.'}
@@ -216,9 +216,9 @@ export function KanbanBoard({
               size="sm"
               variant="outline"
               onClick={() => onOpenAiLandModal()}
-              className="border-violet-300 text-violet-700 hover:bg-violet-50 hover:text-violet-800 font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
+              className="border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel hover:text-brand-terracota font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 text-brand-terracota" />
               <span>Cadastrar com IA</span>
             </Button>
           )}
@@ -226,9 +226,9 @@ export function KanbanBoard({
             <Button
               size="sm"
               onClick={() => onOpenNewLandModal()}
-              className="bg-brand-terracota hover:bg-brand-terracota-hover text-white font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
+              className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold text-xs h-8 px-3 gap-1.5 shadow-2xs border border-neutral-800"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5 text-brand-terracota" />
               <span>Novo Terreno</span>
             </Button>
           )}
@@ -271,8 +271,10 @@ export function KanbanBoard({
           ))}
 
           {stages.length === 0 && (
-            <div className="w-full text-center py-16 bg-white rounded-2xl border border-slate-200">
-              <p className="text-slate-500 text-sm mb-3">Nenhuma etapa configurada no sistema.</p>
+            <div className="w-full text-center py-16 bg-brand-surface rounded-2xl border border-brand-line">
+              <p className="text-brand-grafite-muted text-sm mb-3">
+                Nenhuma etapa configurada no sistema.
+              </p>
               <Button onClick={onRefresh} variant="outline" size="sm">
                 Recarregar Etapas
               </Button>

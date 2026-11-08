@@ -101,11 +101,11 @@ export function MunicipalitiesView() {
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <MapPinned className="w-6 h-6 text-blue-600" />
+          <h1 className="text-xl font-bold text-[#1C1C1C] flex items-center gap-2">
+            <MapPinned className="w-6 h-6 text-brand-terracota" />
             Municípios
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             Base de municípios do Brasil com população e tetos MCMV por faixa (Faixa 4 fixa em{' '}
             {formatCurrency(600000)}).
           </p>
@@ -113,9 +113,9 @@ export function MunicipalitiesView() {
         {isAdmin && (
           <Button
             onClick={() => setImportOpen(true)}
-            className="bg-brand-terracota hover:bg-brand-terracota-hover text-white gap-2 shadow-2xs"
+            className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold gap-2 shadow-2xs border border-neutral-800"
           >
-            <Upload className="w-4 h-4" />
+            <Upload className="w-4 h-4 text-brand-terracota" />
             Importar Planilha
           </Button>
         )}
@@ -124,12 +124,12 @@ export function MunicipalitiesView() {
       {/* Filtros */}
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-grafite-muted" />
           <Input
             value={searchInput}
             onChange={(e) => handleSearchInput(e.target.value)}
             placeholder="Buscar município por nome..."
-            className="pl-9 h-9 bg-white"
+            className="pl-9 h-9 bg-brand-surface border-brand-line text-[#1C1C1C]"
           />
         </div>
         <Select
@@ -139,7 +139,7 @@ export function MunicipalitiesView() {
             setPage(1)
           }}
         >
-          <SelectTrigger className="w-full sm:w-[140px] h-9 bg-white">
+          <SelectTrigger className="w-full sm:w-[140px] h-9 bg-brand-surface border-brand-line text-[#1C1C1C]">
             <SelectValue placeholder="UF" />
           </SelectTrigger>
           <SelectContent>
@@ -158,7 +158,7 @@ export function MunicipalitiesView() {
             setPage(1)
           }}
         >
-          <SelectTrigger className="w-full sm:w-[190px] h-9 bg-white">
+          <SelectTrigger className="w-full sm:w-[190px] h-9 bg-brand-surface border-brand-line text-[#1C1C1C]">
             <SelectValue placeholder="População" />
           </SelectTrigger>
           <SelectContent>
@@ -172,22 +172,22 @@ export function MunicipalitiesView() {
       </div>
 
       {/* Tabela */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="rounded-xl border border-brand-line bg-brand-surface overflow-hidden shadow-2xs">
         <Table>
           <TableHeader>
-            <TableRow className="bg-slate-50">
-              <TableHead className="text-xs font-semibold text-slate-600">Município</TableHead>
-              <TableHead className="text-xs font-semibold text-slate-600 w-[80px]">UF</TableHead>
-              <TableHead className="text-xs font-semibold text-slate-600 text-right w-[130px]">
+            <TableRow className="bg-[#1C1C1C] border-b border-neutral-800 hover:bg-[#1C1C1C]">
+              <TableHead className="text-xs font-semibold text-white">Município</TableHead>
+              <TableHead className="text-xs font-semibold text-white w-[80px]">UF</TableHead>
+              <TableHead className="text-xs font-semibold text-white text-right w-[130px]">
                 População
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-600 text-right w-[140px]">
+              <TableHead className="text-xs font-semibold text-white text-right w-[140px]">
                 Teto Faixa 2
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-600 text-right w-[140px]">
+              <TableHead className="text-xs font-semibold text-white text-right w-[140px]">
                 Teto Faixa 3
               </TableHead>
-              <TableHead className="text-xs font-semibold text-slate-600 text-right w-[140px]">
+              <TableHead className="text-xs font-semibold text-white text-right w-[140px]">
                 Teto Faixa 4
               </TableHead>
             </TableRow>

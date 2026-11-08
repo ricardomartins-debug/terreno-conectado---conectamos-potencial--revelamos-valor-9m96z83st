@@ -163,10 +163,10 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-900">
+          <h2 className="text-xl font-bold tracking-tight text-[#1C1C1C]">
             Todos os Terrenos (Visão em Tabela)
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             Planilha corporativa com ordenação, filtragem e exportação direta em CSV para Excel.
           </p>
         </div>
@@ -175,37 +175,37 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
           <Button
             onClick={exportToCsv}
             variant="outline"
-            className="text-xs h-9 gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-100"
+            className="text-xs h-9 gap-1.5 border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel"
           >
-            <Download className="w-3.5 h-3.5 text-blue-600" />
+            <Download className="w-3.5 h-3.5 text-brand-terracota" />
             Exportar CSV / Excel
           </Button>
           {!isPartner && canEdit && (
             <Button
               onClick={onOpenNewLand}
-              className="bg-brand-terracota hover:bg-brand-terracota-hover text-white text-xs h-9 gap-1.5 shadow-2xs"
+              className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold text-xs h-9 gap-1.5 shadow-2xs border border-neutral-800"
             >
-              <Building2 className="w-4 h-4" /> Novo Terreno
+              <Building2 className="w-4 h-4 text-brand-terracota" /> Novo Terreno
             </Button>
           )}
         </div>
       </div>
 
       {/* Controles de Filtro e Busca */}
-      <div className="bg-white p-3 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center gap-3">
+      <div className="bg-brand-surface p-3 border border-brand-line rounded-xl flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-brand-grafite-muted" />
           <Input
             placeholder="Pesquisar por código, nome, proprietário, parceiro..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-slate-50 border-slate-200 text-xs h-9"
+            className="pl-9 bg-brand-papel border-brand-line text-xs h-9 text-[#1C1C1C]"
           />
         </div>
 
         <div className="w-full sm:w-60">
           <Select value={stageFilter} onValueChange={setStageFilter}>
-            <SelectTrigger className="h-9 text-xs bg-slate-50 border-slate-200">
+            <SelectTrigger className="h-9 text-xs bg-brand-papel border-brand-line text-[#1C1C1C]">
               <SelectValue placeholder="Filtrar por etapa" />
             </SelectTrigger>
             <SelectContent>
@@ -221,83 +221,83 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
       </div>
 
       {/* Tabela de Dados */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+      <div className="bg-brand-surface border border-brand-line rounded-2xl overflow-hidden shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+              <tr className="bg-[#1C1C1C] border-b border-neutral-800 text-white font-semibold uppercase tracking-wider text-[11px]">
                 <th
                   onClick={() => toggleSort('code')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors"
                 >
                   <div className="flex items-center gap-1">
                     <span>Código</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th
                   onClick={() => toggleSort('name')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors"
                 >
                   <div className="flex items-center gap-1">
                     <span>Identificação</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th className="py-3 px-3">Etapa Atual</th>
                 <th
                   onClick={() => toggleSort('city')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors"
                 >
                   <div className="flex items-center gap-1">
                     <span>Cidade / UF</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th
                   onClick={() => toggleSort('total_area')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors text-right"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors text-right"
                 >
                   <div className="flex items-center justify-end gap-1">
                     <span>Área Total</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th
                   onClick={() => toggleSort('total_price')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors text-right"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors text-right"
                 >
                   <div className="flex items-center justify-end gap-1">
                     <span>Valor Total</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th
                   onClick={() => toggleSort('sqm_price')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors text-right"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors text-right"
                 >
                   <div className="flex items-center justify-end gap-1">
                     <span>R$/m²</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
                 <th className="py-3 px-3">Proprietário</th>
                 <th className="py-3 px-3">Parceiro</th>
                 <th
                   onClick={() => toggleSort('updated')}
-                  className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition-colors text-right"
+                  className="py-3 px-3 cursor-pointer hover:bg-neutral-800 transition-colors text-right"
                 >
                   <div className="flex items-center justify-end gap-1">
                     <span>Atualizado</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-neutral-400" />
                   </div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-brand-line">
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-brand-grafite-muted">
                     Nenhum terreno encontrado com os filtros aplicados.
                   </td>
                 </tr>
@@ -308,10 +308,12 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
                     <tr
                       key={land.id}
                       onClick={() => onSelectLand(land)}
-                      className="hover:bg-blue-50/40 transition-colors cursor-pointer group"
+                      className="hover:bg-brand-papel/70 transition-colors cursor-pointer group"
                     >
-                      <td className="py-2.5 px-3 font-mono font-bold text-blue-700">{land.code}</td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                      <td className="py-2.5 px-3 font-mono font-bold text-brand-terracota">
+                        {land.code}
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-[#1C1C1C] group-hover:text-brand-terracota transition-colors">
                         <div className="flex items-center gap-1.5">
                           <span>{land.name}</span>
                           {land.has_pending_documents && (

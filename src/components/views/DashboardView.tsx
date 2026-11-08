@@ -149,76 +149,86 @@ export function DashboardView({
       {/* Título & Boas-vindas */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-900">
+          <h2 className="text-xl font-bold tracking-tight text-[#1C1C1C]">
             Dashboard Gerencial da Carteira
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             Métricas consolidadas, áreas totais e evolução do pipeline de terrenos da SOMA
             Inteligência Imobiliária.
           </p>
         </div>
         <Button
           onClick={onOpenNewLand}
-          className="bg-brand-terracota hover:bg-brand-terracota-hover text-white text-xs h-9 gap-1.5 shadow-2xs"
+          className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold text-xs h-9 gap-1.5 shadow-2xs border border-neutral-800"
         >
-          <Building2 className="w-4 h-4" /> Cadastrar Terreno
+          <Building2 className="w-4 h-4 text-brand-terracota" /> Cadastrar Terreno
         </Button>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <span className="text-xs font-semibold text-slate-500">Terrenos na Carteira</span>
-            <Building2 className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-semibold text-brand-grafite-muted">
+              Terrenos na Carteira
+            </span>
+            <Building2 className="w-4 h-4 text-brand-terracota" />
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-slate-900">{totalLandsCount}</div>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xl font-bold text-[#1C1C1C]">{totalLandsCount}</div>
+            <p className="text-[11px] text-brand-grafite-muted mt-1">
               {inNegotiationCount} terrenos em fase avançada de negociação
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <span className="text-xs font-semibold text-slate-500">Área Total Gerenciada</span>
-            <Layers className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-semibold text-brand-grafite-muted">
+              Área Total Gerenciada
+            </span>
+            <Layers className="w-4 h-4 text-brand-terracota" />
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-bold text-[#1C1C1C]">
               {formatArea(totalPortfolioArea)}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-brand-grafite-muted mt-1">
               {(totalPortfolioArea / 10000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}{' '}
               hectares totais
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <span className="text-xs font-semibold text-slate-500">Valor Pretendido Global</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <span className="text-xs font-semibold text-brand-grafite-muted">
+              Valor Pretendido Global
+            </span>
+            <TrendingUp className="w-4 h-4 text-emerald-800" />
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-bold text-[#1C1C1C]">
               {formatCurrencyCompact(totalPortfolioPrice)}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">{formatCurrency(totalPortfolioPrice)}</p>
+            <p className="text-[11px] text-brand-grafite-muted mt-1">
+              {formatCurrency(totalPortfolioPrice)}
+            </p>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <span className="text-xs font-semibold text-slate-500">Valor Médio Ponderado m²</span>
-            <ArrowUpRight className="w-4 h-4 text-indigo-600" />
+            <span className="text-xs font-semibold text-brand-grafite-muted">
+              Valor Médio Ponderado m²
+            </span>
+            <ArrowUpRight className="w-4 h-4 text-brand-terracota" />
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-slate-900">
+            <div className="text-2xl font-bold text-[#1C1C1C]">
               {weightedSqmAverage > 0 ? `${formatCurrency(weightedSqmAverage)}/m²` : '—'}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-brand-grafite-muted mt-1">
               Calculado ponderando área × valor real cadastrado
             </p>
           </CardContent>
@@ -228,12 +238,12 @@ export function DashboardView({
       {/* Gráficos de Distribuição */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Distribuição por Etapa */}
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-sm font-bold text-slate-800">
+            <CardTitle className="text-sm font-bold text-[#1C1C1C]">
               Distribuição por Etapa do Funil
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500">
+            <CardDescription className="text-xs text-brand-grafite-muted">
               Quantidade de áreas ativas em cada momento do processo imobiliário
             </CardDescription>
           </CardHeader>
@@ -241,20 +251,25 @@ export function DashboardView({
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stageChartData} layout="vertical" margin={{ left: 10, right: 20 }}>
-                  <XAxis type="number" allowDecimals={false} fontSize={11} stroke="#94a3b8" />
+                  <XAxis type="number" allowDecimals={false} fontSize={11} stroke="#1C1C1C" />
                   <YAxis
                     type="category"
                     dataKey="name"
                     width={130}
                     fontSize={10}
-                    stroke="#64748b"
+                    stroke="#1C1C1C"
                     tickLine={false}
                   />
                   <Tooltip
                     formatter={(val) => [`${val} terreno(s)`, 'Quantidade']}
-                    contentStyle={{ borderRadius: 8, fontSize: 12 }}
+                    contentStyle={{
+                      borderRadius: 8,
+                      fontSize: 12,
+                      backgroundColor: '#E5E0D5',
+                      borderColor: '#D6CFC0',
+                    }}
                   />
-                  <Bar dataKey="quantidade" fill="#3B82F6" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="quantidade" fill="#B4552D" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -263,12 +278,12 @@ export function DashboardView({
 
         {/* Distribuição por Cidade e Produto */}
         <div className="space-y-4">
-          <Card className="border-slate-200 shadow-2xs bg-white">
+          <Card className="border-brand-line shadow-2xs bg-brand-surface">
             <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-sm font-bold text-slate-800">
+              <CardTitle className="text-sm font-bold text-[#1C1C1C]">
                 Top Cidades com Mais Áreas
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-brand-grafite-muted">
                 Concentração geográfica da carteira de terrenos
               </CardDescription>
             </CardHeader>
@@ -276,11 +291,11 @@ export function DashboardView({
               <div className="space-y-2">
                 {cityChartData.map((item, idx) => (
                   <div key={item.name} className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-blue-500" />
+                    <span className="font-medium text-brand-grafite flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-brand-terracota" />
                       {item.name}
                     </span>
-                    <span className="font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-full">
+                    <span className="font-bold text-[#1C1C1C] bg-brand-papel border border-brand-line px-2 py-0.5 rounded-full">
                       {item.quantidade} {item.quantidade === 1 ? 'terreno' : 'terrenos'}
                     </span>
                   </div>
@@ -291,24 +306,24 @@ export function DashboardView({
 
           {/* Alertas de Pendências e Retornos */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl">
+            <div className="p-3 bg-brand-surface border border-brand-line rounded-xl">
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 mb-1">
-                <AlertCircle className="w-4 h-4 text-amber-600" />
+                <AlertCircle className="w-4 h-4 text-amber-700" />
                 Pendências Documentais
               </div>
-              <div className="text-xl font-extrabold text-amber-900">{pendingDocsCount}</div>
-              <p className="text-[10px] text-amber-700 mt-0.5">
+              <div className="text-xl font-extrabold text-[#1C1C1C]">{pendingDocsCount}</div>
+              <p className="text-[10px] text-brand-grafite-muted mt-0.5">
                 Imóveis aguardando regularização ou certidões
               </p>
             </div>
 
-            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-blue-800 mb-1">
-                <CalendarCheck2 className="w-4 h-4 text-blue-600" />
+            <div className="p-3 bg-brand-surface border border-brand-line rounded-xl">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-brand-grafite mb-1">
+                <CalendarCheck2 className="w-4 h-4 text-brand-terracota" />
                 Retornos Agendados
               </div>
-              <div className="text-xl font-extrabold text-blue-900">{upcomingTasks.length}</div>
-              <p className="text-[10px] text-blue-700 mt-0.5">
+              <div className="text-xl font-extrabold text-[#1C1C1C]">{upcomingTasks.length}</div>
+              <p className="text-[10px] text-brand-grafite-muted mt-0.5">
                 Próximas reuniões e contatos pendentes
               </p>
             </div>
@@ -319,16 +334,16 @@ export function DashboardView({
       {/* Tabelas de Acompanhamento Rápido */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Próximas Reuniões e Retornos */}
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <CalendarCheck2 className="w-4 h-4 text-blue-600" />
+            <CardTitle className="text-sm font-bold text-[#1C1C1C] flex items-center gap-2">
+              <CalendarCheck2 className="w-4 h-4 text-brand-terracota" />
               Próximas Reuniões & Retornos
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-1">
             {upcomingTasks.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">
+              <p className="text-xs text-brand-grafite-muted py-4 text-center">
                 Nenhum retorno ou reunião agendada no momento.
               </p>
             ) : (
@@ -336,13 +351,15 @@ export function DashboardView({
                 {upcomingTasks.map((t) => (
                   <div
                     key={t.id}
-                    className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs"
+                    className="p-2.5 rounded-lg border border-brand-line bg-brand-papel/50 flex items-center justify-between text-xs"
                   >
                     <div>
-                      <p className="font-semibold text-slate-800">{t.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{t.land_code_name}</p>
+                      <p className="font-semibold text-[#1C1C1C]">{t.title}</p>
+                      <p className="text-[11px] text-brand-grafite-muted mt-0.5">
+                        {t.land_code_name}
+                      </p>
                     </div>
-                    <div className="text-right text-[11px] font-medium text-blue-700">
+                    <div className="text-right text-[11px] font-medium text-brand-terracota">
                       {formatDateBr(t.due_date)} {t.due_time ? `• ${t.due_time}` : ''}
                     </div>
                   </div>
@@ -353,10 +370,10 @@ export function DashboardView({
         </Card>
 
         {/* Últimos Terrenos Atualizados */}
-        <Card className="border-slate-200 shadow-2xs bg-white">
+        <Card className="border-brand-line shadow-2xs bg-brand-surface">
           <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600" />
+            <CardTitle className="text-sm font-bold text-[#1C1C1C] flex items-center gap-2">
+              <Clock className="w-4 h-4 text-brand-terracota" />
               Últimos Terrenos Atualizados
             </CardTitle>
           </CardHeader>
@@ -366,24 +383,24 @@ export function DashboardView({
                 <div
                   key={land.id}
                   onClick={() => onSelectLand(land)}
-                  className="p-2.5 rounded-lg border border-slate-100 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex items-center justify-between text-xs cursor-pointer"
+                  className="p-2.5 rounded-lg border border-brand-line hover:border-brand-terracota hover:bg-brand-papel/60 transition-all flex items-center justify-between text-xs cursor-pointer"
                 >
                   <div className="min-w-0 pr-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono font-bold text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                      <span className="font-mono font-bold text-[10px] text-brand-terracota bg-brand-terracota/10 border border-brand-terracota/30 px-1.5 py-0.5 rounded">
                         {land.code}
                       </span>
-                      <p className="font-semibold text-slate-800 truncate">{land.name}</p>
+                      <p className="font-semibold text-[#1C1C1C] truncate">{land.name}</p>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-brand-grafite-muted mt-0.5">
                       {land.city}/{land.state} • {formatArea(land.total_area)}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="font-bold text-slate-900 block">
+                    <span className="font-bold text-[#1C1C1C] block">
                       {formatCurrency(land.total_price)}
                     </span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-brand-grafite-muted">
                       {formatDateBr(land.updated || land.created)}
                     </span>
                   </div>

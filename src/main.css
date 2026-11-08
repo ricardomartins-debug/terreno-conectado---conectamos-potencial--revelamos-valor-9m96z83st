@@ -1,9 +1,10 @@
 /* ============================================================
    Terreno Conectado (by SOMA Inteligência Imobiliária)
-   Tema claro oficial da marca:
-   - Papel: #F2EFE8 (fundo creme/off-white de todas as telas)
-   - Grafite: #1C1C1C (texto/elementos escuros)
-   - Terracota: #B4552D (destaque: botões primários, links, badges)
+   Paleta oficial da marca:
+   - Fundo base: Bege Escuro #D6CFC0
+   - Cards e superfícies: Bege Claro #E5E0D5 (destaque sobre o fundo)
+   - Preto sólido: #1C1C1C (sidebar, botões primários, cabeçalhos de tabela e títulos)
+   - Terracota: #B4552D (apenas destaque: links, badges, estados ativos, focos)
 
    Somente comentarios de bloco (/* *\/), nunca barras duplas
    (lightningcss falha com elas).
@@ -16,76 +17,79 @@
 @layer base {
   :root {
     /* --- Paleta oficial da marca --- */
-    --brand-papel: #f2efe8;
-    --brand-papel-light: #faf8f5;
-    --brand-papel-dark: #e5e1d8;
+    --brand-papel: #d6cfc0;
+    --brand-papel-light: #e5e0d5;
+    --brand-papel-dark: #c5bdac;
+    --brand-bege: #d6cfc0;
+    --brand-surface: #e5e0d5;
+    --brand-preto: #1c1c1c;
     --brand-grafite: #1c1c1c;
-    --brand-grafite-muted: #6e685c;
+    --brand-grafite-muted: #5c564b;
     --brand-terracota: #b4552d;
-    --brand-terracota-hover: #a14a24;
+    --brand-terracota-hover: #9c4522;
     --brand-terracota-active: #873b1b;
-    --brand-line: rgba(28, 28, 28, 0.12);
-    --brand-line-strong: rgba(28, 28, 28, 0.2);
+    --brand-line: rgba(28, 28, 28, 0.14);
+    --brand-line-strong: rgba(28, 28, 28, 0.25);
 
     /* Aliases de compatibilidade */
-    --brand-bg: #f2efe8;
-    --brand-bg-raised: #faf8f5;
-    --brand-bg-inset: #ebe7df;
+    --brand-bg: #d6cfc0;
+    --brand-bg-raised: #e5e0d5;
+    --brand-bg-inset: #cbc4b4;
     --brand-ivory: #1c1c1c;
-    --brand-muted: #6e685c;
+    --brand-muted: #5c564b;
     --brand-orange: #b4552d;
-    --brand-orange-hover: #a14a24;
+    --brand-orange-hover: #9c4522;
 
-    /* --- Variáveis shadcn/Tailwind (tema claro Papel/Grafite/Terracota) --- */
-    /* HSL: Papel #F2EFE8 -> 42 22% 93% */
-    --background: 42 22% 93%;
-    /* HSL: Grafite #1C1C1C -> 0 0% 11% */
+    /* --- Variáveis shadcn/Tailwind --- */
+    /* HSL: Fundo Bege Escuro #D6CFC0 -> 39 19% 80% */
+    --background: 39 19% 80%;
+    /* HSL: Preto sólido #1C1C1C -> 0 0% 11% */
     --foreground: 0 0% 11%;
 
-    /* Cards e popovers: ligeiramente mais claros que o fundo (#FAF8F5) */
-    --card: 36 33% 97%;
+    /* Cards e popovers: #E5E0D5 (superfície destacada) -> 40 22% 87% */
+    --card: 40 22% 87%;
     --card-foreground: 0 0% 11%;
-    --popover: 36 33% 97%;
+    --popover: 40 22% 87%;
     --popover-foreground: 0 0% 11%;
 
-    /* Primária: Terracota #B4552D -> 18 60% 44% */
-    --primary: 18 60% 44%;
+    /* Primária: Preto sólido #1C1C1C com texto branco #FFFFFF */
+    --primary: 0 0% 11%;
     --primary-foreground: 0 0% 100%;
 
-    /* Secundário e Muted: tons de papel mais escuro / grafite suave */
-    --secondary: 40 18% 88%;
-    --secondary-foreground: 0 0% 15%;
-    --muted: 40 18% 88%;
-    --muted-foreground: 38 12% 42%;
+    /* Secundário e Muted */
+    --secondary: 40 18% 84%;
+    --secondary-foreground: 0 0% 11%;
+    --muted: 38 18% 82%;
+    --muted-foreground: 38 10% 33%;
 
-    /* Accent: hover suave em terracota clara ou papel escurecido */
-    --accent: 18 45% 94%;
+    /* Accent: Terracota suave com texto terracota */
+    --accent: 18 60% 93%;
     --accent-foreground: 18 60% 35%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 40 14% 82%;
-    --input: 40 14% 82%;
+    --border: 0 0% 11% / 0.16;
+    --input: 0 0% 11% / 0.16;
     --ring: 18 60% 44%;
 
     --radius: 0.75rem;
 
-    /* Sidebar corporativa em tom Papel levemente contrastado */
-    --sidebar-background: 40 18% 90%;
-    --sidebar-foreground: 0 0% 11%;
+    /* Sidebar: Preto sólido #1C1C1C com texto branco */
+    --sidebar-background: 0 0% 11%;
+    --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 18 60% 44%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 40 16% 85%;
-    --sidebar-accent-foreground: 0 0% 11%;
-    --sidebar-border: 40 14% 80%;
+    --sidebar-accent: 0 0% 18%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 22%;
     --sidebar-ring: 18 60% 44%;
 
     --chart-1: 18 60% 44%;
-    --chart-2: 38 40% 45%;
-    --chart-3: 140 40% 38%;
-    --chart-4: 200 40% 40%;
-    --chart-5: 280 35% 45%;
+    --chart-2: 0 0% 11%;
+    --chart-3: 38 10% 40%;
+    --chart-4: 140 40% 38%;
+    --chart-5: 38 20% 75%;
   }
 
   * {
@@ -94,7 +98,7 @@
 
   html,
   body {
-    background-color: #f2efe8;
+    background-color: #d6cfc0;
   }
 
   body {

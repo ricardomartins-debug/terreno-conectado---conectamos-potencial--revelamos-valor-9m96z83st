@@ -97,11 +97,11 @@ export function TasksView({
       {/* ---- Cabeçalho ---- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <CalendarCheck2 className="w-5 h-5 text-blue-600" />
+          <h2 className="text-xl font-bold tracking-tight text-[#1C1C1C] flex items-center gap-2">
+            <CalendarCheck2 className="w-5 h-5 text-brand-terracota" />
             Tarefas, Prazos & Agenda ({tasks.length})
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             Lembretes de reuniões, visitas de campo, cobranças de cartório e prazos de análise.
           </p>
         </div>

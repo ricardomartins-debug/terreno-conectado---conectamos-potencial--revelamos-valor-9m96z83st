@@ -228,12 +228,12 @@ export function UsersView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">Usuários</h2>
-            <Badge className="bg-violet-100 text-violet-800 border border-violet-200 hover:bg-violet-100">
-              <ShieldCheck className="w-3 h-3 mr-1" /> Acesso mãe
+            <h2 className="text-xl font-bold tracking-tight text-[#1C1C1C]">Usuários</h2>
+            <Badge className="bg-[#1C1C1C] text-white border border-neutral-800 hover:bg-[#1C1C1C]">
+              <ShieldCheck className="w-3 h-3 mr-1 text-brand-terracota" /> Acesso mãe
             </Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-brand-grafite-muted mt-0.5">
             Gestão da equipe e da rede de parceiros: níveis de acesso, senhas e status dos usuários
             do CRM.
           </p>
@@ -243,7 +243,7 @@ export function UsersView() {
             size="sm"
             variant="outline"
             onClick={load}
-            className="text-xs h-9 gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-100"
+            className="text-xs h-9 gap-1.5 border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Atualizar
           </Button>
@@ -254,9 +254,9 @@ export function UsersView() {
               size="sm"
               variant="outline"
               onClick={() => setPartnerImportOpen(true)}
-              className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-medium text-xs h-9 gap-1.5 shadow-2xs"
+              className="border-brand-line bg-brand-surface text-brand-grafite hover:bg-brand-papel font-medium text-xs h-9 gap-1.5 shadow-2xs"
             >
-              <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+              <FileSpreadsheet className="w-4 h-4 text-brand-terracota" />
               <span>Importar Planilha</span>
             </Button>
           )}
@@ -266,9 +266,9 @@ export function UsersView() {
             <Button
               size="sm"
               onClick={openCreate}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
+              className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold text-xs h-9 gap-1.5 shadow-2xs border border-neutral-800"
             >
-              <Plus className="w-4 h-4" /> Novo Usuário
+              <Plus className="w-4 h-4 text-brand-terracota" /> Novo Usuário
             </Button>
           )}
         </div>
@@ -358,7 +358,7 @@ export function UsersView() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+                <tr className="bg-[#1C1C1C] border-b border-neutral-800 text-white font-semibold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4">Nome</th>
                   <th className="py-3 px-4">E-mail de login</th>
                   <th className="py-3 px-4">Nível de acesso</th>
@@ -367,7 +367,7 @@ export function UsersView() {
                   <th className="py-3 px-4 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-brand-line">
                 {filtered.map((u) => {
                   const isMe = u.id === me?.id
                   const isMaster = u.is_master

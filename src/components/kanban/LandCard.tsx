@@ -46,18 +46,18 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
         borderLeftColor: stage?.color || '#3B82F6',
         borderLeftWidth: '4px',
       }}
-      className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-slate-300 hover:shadow-md p-3.5 pl-3 shadow-2xs transition-all duration-150 cursor-pointer select-none overflow-hidden"
+      className="group relative bg-white/95 rounded-xl border border-brand-line hover:border-brand-terracota hover:shadow-md p-3.5 pl-3 shadow-2xs transition-all duration-150 cursor-pointer select-none overflow-hidden"
     >
       {/* Top Header: Código e Marcador de Etapa / Indicador de Pendência */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+          <span className="font-mono text-[11px] font-bold text-brand-terracota bg-brand-terracota/10 px-2 py-0.5 rounded border border-brand-terracota/30">
             {land.code}
           </span>
           {hasPendingDocs && (
             <span
               title="Possui documentos pendentes"
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded"
             >
               <AlertCircle className="w-3 h-3 text-amber-600" />
               Pendência
@@ -69,15 +69,15 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
           <span
             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
             style={{
-              backgroundColor: `${stage.color || '#3B82F6'}18`,
-              color: stage.color || '#3B82F6',
-              border: `1px solid ${stage.color || '#3B82F6'}40`,
+              backgroundColor: `${stage.color || '#B4552D'}18`,
+              color: stage.color || '#B4552D',
+              border: `1px solid ${stage.color || '#B4552D'}40`,
             }}
             title={`Etapa: ${stage.name}`}
           >
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ backgroundColor: stage.color || '#3B82F6' }}
+              style={{ backgroundColor: stage.color || '#B4552D' }}
             />
             <span className="truncate max-w-[110px]">{stage.name}</span>
           </span>
@@ -85,13 +85,13 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
       </div>
 
       {/* Nome / Identificação do Terreno */}
-      <h4 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-2 mb-2 group-hover:text-blue-600 transition-colors">
+      <h4 className="font-semibold text-[#1C1C1C] text-sm leading-snug line-clamp-2 mb-2 group-hover:text-brand-terracota transition-colors">
         {land.name}
       </h4>
 
       {/* Localização: Cidade/UF e Bairro */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-3">
-        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+      <div className="flex items-center gap-1.5 text-xs text-brand-grafite-muted mb-3">
+        <MapPin className="w-3.5 h-3.5 text-brand-grafite-muted shrink-0" />
         <span className="truncate">
           {land.city}/{land.state}
           {land.neighborhood ? ` • ${land.neighborhood}` : ''}
@@ -99,24 +99,26 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
       </div>
 
       {/* Métricas Principais: Área e Valor */}
-      <div className="bg-slate-50 rounded-lg p-2 mb-3 border border-slate-100 space-y-1">
+      <div className="bg-brand-surface rounded-lg p-2 mb-3 border border-brand-line space-y-1">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-medium">Área total:</span>
-          <span className="font-bold text-slate-800">{formatArea(land.total_area)}</span>
+          <span className="text-brand-grafite-muted font-medium">Área total:</span>
+          <span className="font-bold text-[#1C1C1C]">{formatArea(land.total_area)}</span>
         </div>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-medium">Valor total:</span>
-          <span className="font-bold text-slate-900">
+          <span className="text-brand-grafite-muted font-medium">Valor total:</span>
+          <span className="font-bold text-[#1C1C1C]">
             {land.total_price ? formatCurrency(land.total_price) : '—'}
             {land.is_estimated_price && (
-              <span className="text-[10px] text-amber-600 font-normal ml-1">(est.)</span>
+              <span className="text-[10px] text-amber-700 font-normal ml-1">(est.)</span>
             )}
           </span>
         </div>
         {land.sqm_price && (
-          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5 border-t border-slate-200/60">
+          <div className="flex items-center justify-between text-[11px] text-brand-grafite-muted pt-0.5 border-t border-brand-line">
             <span>Valor do m²:</span>
-            <span className="font-medium text-slate-700">{formatCurrency(land.sqm_price)}/m²</span>
+            <span className="font-medium text-brand-grafite">
+              {formatCurrency(land.sqm_price)}/m²
+            </span>
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
-/* Tema claro do "Mapa de Terrenos" — paleta Papel #F2EFE8, Grafite #1C1C1C e Terracota #B4552D */
+/* Tema escurecido do "Mapa de Terrenos" — paleta Bege Escuro #D6CFC0, Superfícies #E5E0D5, Grafite #1C1C1C e Terracota #B4552D */
 
 .map-shell {
-  background: #e5e1d8;
+  background: #d6cfc0;
 }
 
 /* ---- Etiquetas sobre o mapa: texto grafite com contorno claro para contraste sobre satélite/vetor ---- */
@@ -49,27 +49,27 @@
 
 /* ---- Controles do Leaflet em tema claro (Papel / Grafite / Terracota) ---- */
 .leaflet-bar {
-  border: 1px solid rgba(28, 28, 28, 0.15) !important;
+  border: 1px solid #c4bcac !important;
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 4px 14px rgba(28, 28, 28, 0.12) !important;
-  background: #faf8f5;
+  background: #e5e0d5;
 }
 .leaflet-bar a {
-  background: #faf8f5;
+  background: #e5e0d5;
   color: #1c1c1c;
-  border-bottom: 1px solid rgba(28, 28, 28, 0.12);
+  border-bottom: 1px solid #c4bcac;
   width: 34px;
   height: 34px;
   line-height: 34px;
   font-size: 18px;
 }
 .leaflet-bar a:hover {
-  background: #f2efe8;
+  background: #d6cfc0;
   color: #b4552d;
 }
 .leaflet-control-attribution {
-  background: rgba(242, 239, 232, 0.88) !important;
+  background: rgba(214, 207, 192, 0.92) !important;
   color: #6e685c;
   font-size: 10px;
 }
@@ -93,22 +93,22 @@
 
 /* Toolbar do Geoman em tema claro */
 .leaflet-pm-toolbar {
-  background: #faf8f5 !important;
-  border: 1px solid rgba(28, 28, 28, 0.15) !important;
+  background: #e5e0d5 !important;
+  border: 1px solid #c4bcac !important;
   border-radius: 10px;
   box-shadow: 0 4px 14px rgba(28, 28, 28, 0.12);
 }
 .leaflet-buttons-control-button:hover,
 .leaflet-buttons-control-button:focus {
-  background-color: #f2efe8 !important;
+  background-color: #d6cfc0 !important;
 }
 .leaflet-pm-toolbar .button-container .leaflet-pm-actions-container .leaflet-pm-action {
-  background-color: #faf8f5;
+  background-color: #e5e0d5;
   color: #1c1c1c;
-  border-right: 1px solid rgba(28, 28, 28, 0.12);
+  border-right: 1px solid #c4bcac;
 }
 .leaflet-pm-toolbar .button-container .leaflet-pm-actions-container .leaflet-pm-action:hover {
-  background-color: #f2efe8;
+  background-color: #d6cfc0;
   color: #b4552d;
 }
 
@@ -167,10 +167,10 @@
 
 /* Popup de Terreno no Mapa */
 .land-map-popup .leaflet-popup-content-wrapper {
-  background: #faf8f5;
+  background: #e5e0d5;
   color: #1c1c1c;
   border-radius: 12px;
-  border: 1px solid rgba(28, 28, 28, 0.12);
+  border: 1px solid #c4bcac;
   box-shadow: 0 8px 24px rgba(28, 28, 28, 0.18);
   padding: 0;
   overflow: hidden;
@@ -181,8 +181,8 @@
   min-width: 220px;
 }
 .land-map-popup .leaflet-popup-tip {
-  background: #faf8f5;
-  border: 1px solid rgba(28, 28, 28, 0.12);
+  background: #e5e0d5;
+  border: 1px solid #c4bcac;
 }
 .land-map-popup a.leaflet-popup-close-button {
   color: #6e685c;

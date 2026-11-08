@@ -285,9 +285,9 @@ export function SettingsView({
                 type="submit"
                 size="sm"
                 disabled={savingStages || !newStageName.trim()}
-                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
+                className="h-8 text-xs bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold gap-1 border border-neutral-800"
               >
-                <Plus className="w-3.5 h-3.5" /> Adicionar Etapa
+                <Plus className="w-3.5 h-3.5 text-brand-terracota" /> Adicionar Etapa
               </Button>
             </form>
           )}

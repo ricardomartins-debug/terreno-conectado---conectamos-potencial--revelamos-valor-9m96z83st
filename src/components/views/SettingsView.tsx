@@ -64,7 +64,7 @@ export function SettingsView({
     } catch {
       /* ignore */
     }
-    return user?.name || 'Soma Imóveis'
+    return user?.name || 'SOMA Inteligência Imobiliária'
   })
 
   const [emailDefaultSignature, setEmailDefaultSignature] = useState(() => {
@@ -74,7 +74,7 @@ export function SettingsView({
     } catch {
       /* ignore */
     }
-    return `${user?.name || 'Ricardo Martins'}\nSoma Imóveis | Gestão de Terrenos\ncontato@somaimoveis.com.br`
+    return `${user?.name || 'Ricardo Martins'}\nTerreno Conectado — by SOMA Inteligência Imobiliária\ncontato@somainteligencia.com.br`
   })
 
   const [emailMaxAttachmentsMb, setEmailMaxAttachmentsMb] = useState<number>(() => {
@@ -531,7 +531,7 @@ export function SettingsView({
                 Nome de Exibição do Remetente
               </Label>
               <Input
-                placeholder="Ex: Ricardo Martins | Soma Imóveis"
+                placeholder="Ex: Ricardo Martins | SOMA Inteligência Imobiliária"
                 value={emailSenderName}
                 onChange={(e) => setEmailSenderName(e.target.value)}
                 className="h-8 text-xs bg-slate-50 border-slate-200"

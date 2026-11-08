@@ -222,8 +222,8 @@ export default function Index() {
   // Se não autenticado, renderizar Login corporativo
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <div className="min-h-screen bg-brand-bg flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-orange" />
       </div>
     )
   }
@@ -235,7 +235,7 @@ export default function Index() {
   const pendingTasksCount = tasks.filter((t) => !t.is_completed).length
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans antialiased text-slate-800">
+    <div className="flex h-screen bg-brand-bg overflow-hidden font-sans antialiased text-slate-800">
       {/* Barra Lateral Corporativa */}
       <AppSidebar
         currentTab={currentTab}

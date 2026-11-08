@@ -866,7 +866,7 @@ export function PartnerModal({
                   <span>Acesso por E-mail e Senha no Sistema</span>
                 </div>
                 <p className="text-xs text-amber-800 leading-relaxed">
-                  O parceiro usará estas credenciais na mesma tela de login do Soma Imóveis. Ao
+                  O parceiro usará estas credenciais na mesma tela de login do Terreno Conectado. Ao
                   entrar, ele verá <strong>apenas</strong> a carteira liberada na aba Permissões,
                   sem acesso a Dashboard, Proprietários, Documentos sensíveis de terceiros ou
                   Configurações.

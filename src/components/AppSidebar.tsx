@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { LogoMark } from '@/components/brand/LogoMark'
 
 export type NavTab =
   | 'kanban'
@@ -177,12 +178,17 @@ export function AppSidebar({
   return (
     <>
       {/* Mobile Header Bar */}
-      <div className="lg:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-40">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
-            <Building2 className="w-5 h-5" />
+      <div className="lg:hidden flex items-center justify-between bg-brand-raised border-b border-brand-line px-4 py-3 sticky top-0 z-40">
+        <div className="flex items-center gap-2.5">
+          <LogoMark className="h-5 w-auto" />
+          <div className="leading-tight">
+            <span className="block text-[13px] font-semibold text-brand-ivory uppercase tracking-[0.3em]">
+              Terreno Conectado
+            </span>
+            <span className="block text-[8px] text-brand-muted tracking-wide">
+              by SOMA Inteligência Imobiliária
+            </span>
           </div>
-          <span className="font-bold text-slate-800 text-sm">Soma Imóveis</span>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -211,22 +217,22 @@ export function AppSidebar({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out ${
+        className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-64 bg-brand-inset border-r border-brand-line flex flex-col transition-transform duration-200 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Brand Header */}
-        <div className="p-4 border-b border-slate-100">
+        <div className="p-4 border-b border-brand-line">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-500/20">
-              <Building2 className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-bold text-base leading-tight text-slate-900 tracking-tight">
-                Soma Imóveis
+            <LogoMark className="h-8 w-auto" />
+            <div className="min-w-0">
+              <h1 className="font-semibold text-[15px] leading-tight text-brand-ivory uppercase tracking-[0.3em]">
+                Terreno
+                <br />
+                Conectado
               </h1>
-              <p className="text-[11px] font-medium text-blue-600 uppercase tracking-wider">
-                Gestão de Terrenos
+              <p className="mt-1 text-[9px] text-brand-muted tracking-wide">
+                by SOMA Inteligência Imobiliária
               </p>
             </div>
           </div>

@@ -223,7 +223,7 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
 
   // Assunto padrão ou customizado
   const defaultSubject =
-    'Soma Imóveis | Apresentação de Terreno – ' +
+    'Terreno Conectado | Apresentação de Terreno – ' +
     landName +
     (landCity && landState ? ' – ' + landCity + '/' + landState : '')
   const subject = customSubject || defaultSubject
@@ -268,12 +268,13 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   }
 
   // Assinatura
-  const senderName = auth.getString('name') || 'Soma Imóveis'
+  const senderName = auth.getString('name') || 'SOMA Inteligência Imobiliária'
   const senderEmail = auth.getString('email') || ''
-  const defaultSignature = senderName + '<br><strong>Soma Imóveis | Gestão de Terrenos</strong>'
+  const defaultSignature =
+    senderName + '<br><strong>Terreno Conectado — by SOMA Inteligência Imobiliária</strong>'
   const signatureHtml = customSignature ? customSignature.replace(/\n/g, '<br>') : defaultSignature
 
-  // Gerar HTML Corporativo Soma Imóveis
+  // Gerar HTML Corporativo Terreno Conectado
   let html = ''
   html += '<!DOCTYPE html>'
   html += '<html lang="pt-BR">'
@@ -283,20 +284,20 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   html += '<title>' + subject + '</title>'
   html += '</head>'
   html +=
-    '<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.5;">'
+    '<body style="margin: 0; padding: 0; background-color: #f4f1ec; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #26241f; line-height: 1.5;">'
   html +=
-    '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; padding: 24px 12px;">'
+    '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f4f1ec; padding: 24px 12px;">'
   html += '<tr><td align="center">'
   html +=
-    '<table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0;">'
+    '<table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #e0ddd6;">'
 
-  // Header Azul
-  html += '<tr><td style="background-color: #1e40af; padding: 24px 32px; text-align: left;">'
+  // Header da marca (terracota)
+  html += '<tr><td style="background-color: #1a1a18; padding: 24px 32px; text-align: left;">'
   html += '<table width="100%" cellpadding="0" cellspacing="0" border="0">'
   html += '<tr>'
   html += '<td>'
   html +=
-    '<span style="color: #bfdbfe; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Soma Imóveis • Gestão Estratégica de Terrenos</span>'
+    '<span style="color: #c2571f; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Terreno Conectado • by SOMA Inteligência Imobiliária</span>'
   html +=
     '<h1 style="color: #ffffff; font-size: 22px; font-weight: 700; margin: 4px 0 0 0; line-height: 1.2;">Apresentação de Terreno</h1>'
   html += '</td>'
@@ -394,8 +395,8 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
 
   // Footer Corporativo
   html +=
-    '<tr><td style="background-color: #f8fafc; padding: 18px 32px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #94a3b8;">'
-  html += '<p style="margin: 0;">Soma Imóveis | Inteligência Imobiliária & Gestão de Terrenos</p>'
+    '<tr><td style="background-color: #f4f1ec; padding: 18px 32px; border-top: 1px solid #e0ddd6; text-align: center; font-size: 11px; color: #8a877f;">'
+  html += '<p style="margin: 0;">Terreno Conectado — by SOMA Inteligência Imobiliária</p>'
   html +=
     '<p style="margin: 4px 0 0 0;">Este e-mail corporativo foi gerado e enviado diretamente pela plataforma interna de CRM.</p>'
   html += '</td></tr>'

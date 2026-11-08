@@ -148,7 +148,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
 
     // Assunto pré-preenchido editável
     const locationStr = land.city && land.state ? ` – ${land.city}/${land.state}` : ''
-    const initialSubject = `Soma Imóveis | Apresentação de Terreno – ${land.name}${locationStr}`
+    const initialSubject = `Terreno Conectado | Apresentação de Terreno – ${land.name}${locationStr}`
     setSubject(initialSubject)
 
     // Carregar documentos do terreno
@@ -625,7 +625,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                         </Label>
                         <div className="flex gap-2">
                           <Input
-                            placeholder="gestao@somaimoveis.com.br"
+                            placeholder="contato@somainteligencia.com.br"
                             value={bccInput}
                             onChange={(e) => setBccInput(e.target.value)}
                             onKeyDown={(e) => {
@@ -864,7 +864,8 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     <div className="grid grid-cols-4 gap-2">
                       <span className="font-semibold text-slate-500">Remetente:</span>
                       <span className="col-span-3 text-slate-700">
-                        {user?.name || 'Soma Imóveis'} ({user?.email}) via Gmail Pessoal
+                        {user?.name || 'SOMA Inteligência Imobiliária'} ({user?.email}) via Gmail
+                        Pessoal
                       </span>
                     </div>
                     <div className="grid grid-cols-4 gap-2">
@@ -880,9 +881,9 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   {/* Simulação do E-mail HTML */}
                   <div className="border rounded-xl overflow-hidden shadow-sm bg-white">
                     {/* Header */}
-                    <div className="bg-blue-800 text-white p-5">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-blue-200">
-                        Soma Imóveis • Gestão Estratégica de Terrenos
+                    <div className="bg-brand-inset text-white p-5">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-brand-orange">
+                        Terreno Conectado • by SOMA Inteligência Imobiliária
                       </span>
                       <h2 className="text-lg font-bold mt-1 text-white">Apresentação de Terreno</h2>
                     </div>
@@ -894,7 +895,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
 
                       <p className="text-slate-600">
                         Apresentamos a seguir o resumo executivo e os dados consolidados do terreno{' '}
-                        <strong>{land?.name}</strong> sob gestão da Soma Imóveis.
+                        <strong>{land?.name}</strong> sob gestão da SOMA Inteligência Imobiliária.
                       </p>
 
                       {complementaryMessage && (
@@ -999,14 +1000,16 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                       <div className="pt-3 border-t text-xs text-slate-600">
                         <p className="text-slate-500 mb-1">Atenciosamente,</p>
                         <p className="font-semibold text-slate-900">
-                          {user?.name || 'Soma Imóveis'}
+                          {user?.name || 'SOMA Inteligência Imobiliária'}
                         </p>
-                        <p className="text-slate-600">Soma Imóveis | Gestão de Terrenos</p>
+                        <p className="text-slate-600">
+                          Terreno Conectado — by SOMA Inteligência Imobiliária
+                        </p>
                       </div>
                     </div>
 
                     <div className="bg-slate-50 p-3 border-t text-center text-[10px] text-slate-400">
-                      Soma Imóveis | Inteligência Imobiliária & Gestão de Terrenos
+                      Terreno Conectado — by SOMA Inteligência Imobiliária
                     </div>
                   </div>
                 </div>

@@ -1,18 +1,7 @@
-import { useState } from 'react'
-import type { Land, LandTask } from '@/types/crm'
-import { safeJsonParse, formatDateBr } from '@/lib/formatters'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import {
-  Users2,
-  Handshake,
-  CalendarCheck2,
-  FileSpreadsheet,
-  MapPin,
-  Phone,
-  Mail,
-  Building,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import type { Land } from '@/types/crm'
+import { safeJsonParse } from '@/lib/formatters'
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card'
+import { Users2, FileSpreadsheet, MapPin, Phone, Mail } from 'lucide-react'
 
 export function OwnersView({
   lands,
@@ -106,121 +95,6 @@ export function OwnersView({
             </CardContent>
           </Card>
         ))}
-      </div>
-    </div>
-  )
-}
-
-export function TasksView({
-  tasks,
-  onRefresh,
-  onSelectLand,
-  lands,
-}: {
-  tasks: LandTask[]
-  onRefresh: () => Promise<void>
-  onSelectLand: (land: Land) => void
-  lands: Land[]
-}) {
-  const [filterType, setFilterType] = useState('all')
-
-  const filteredTasks = tasks.filter((t) => {
-    if (filterType === 'pending') return !t.is_completed
-    if (filterType === 'completed') return t.is_completed
-    return true
-  })
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <CalendarCheck2 className="w-5 h-5 text-blue-600" />
-            Tarefas, Prazos & Agenda ({tasks.length})
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Lembretes de reuniões, visitas de campo, cobranças de cartório e prazos de análise.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant={filterType === 'all' ? 'default' : 'outline'}
-            onClick={() => setFilterType('all')}
-            className="text-xs h-8"
-          >
-            Todas ({tasks.length})
-          </Button>
-          <Button
-            size="sm"
-            variant={filterType === 'pending' ? 'default' : 'outline'}
-            onClick={() => setFilterType('pending')}
-            className="text-xs h-8"
-          >
-            Pendentes ({tasks.filter((t) => !t.is_completed).length})
-          </Button>
-          <Button
-            size="sm"
-            variant={filterType === 'completed' ? 'default' : 'outline'}
-            onClick={() => setFilterType('completed')}
-            className="text-xs h-8"
-          >
-            Concluídas
-          </Button>
-        </div>
-      </div>
-
-      <div className="space-y-2.5">
-        {filteredTasks.length === 0 ? (
-          <div className="p-12 text-center border border-dashed border-slate-200 rounded-2xl bg-white">
-            <CalendarCheck2 className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-            <p className="text-xs text-slate-500">Nenhuma tarefa encontrada para este filtro.</p>
-          </div>
-        ) : (
-          filteredTasks.map((task) => {
-            const linkedLand = lands.find((l) => l.id === task.land_id)
-            return (
-              <div
-                key={task.id}
-                className="p-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                      {task.task_type}
-                    </span>
-                    <span
-                      className={`text-xs font-semibold ${task.is_completed ? 'line-through text-slate-400' : 'text-slate-800'}`}
-                    >
-                      {task.title}
-                    </span>
-                  </div>
-                  {task.description && (
-                    <p className="text-xs text-slate-500 mt-1">{task.description}</p>
-                  )}
-                  {task.land_code_name && (
-                    <button
-                      onClick={() => linkedLand && onSelectLand(linkedLand)}
-                      className="text-[11px] text-blue-600 hover:underline mt-1 block font-medium"
-                    >
-                      Terreno: {task.land_code_name}
-                    </button>
-                  )}
-                </div>
-
-                <div className="text-right text-xs shrink-0">
-                  <div className="font-semibold text-slate-700">
-                    {formatDateBr(task.due_date)} {task.due_time ? `às ${task.due_time}` : ''}
-                  </div>
-                  <span className="text-[11px] text-slate-400">
-                    Resp: {task.assigned_to_name || 'Interno'}
-                  </span>
-                </div>
-              </div>
-            )
-          })
-        )}
       </div>
     </div>
   )

@@ -28,6 +28,7 @@ import { LandProposalsTab } from './LandProposalsTab'
 import { LandHistoryTab } from './LandHistoryTab'
 import { LandEmailHistoryTab } from './LandEmailHistoryTab'
 import { LandTasksTab } from './LandTasksTab'
+import { LandAgendaSection } from '@/components/agenda/LandAgendaSection'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -655,6 +656,13 @@ export function LandDetailsSheet({
                   </div>
                 )}
               </div>
+
+              {/* Agenda do terreno (Google Calendar do usuário conectado) */}
+              {!isPartner && (
+                <div className="p-4 bg-white border border-slate-200 rounded-xl">
+                  <LandAgendaSection land={{ id: land.id, code: land.code, name: land.name }} />
+                </div>
+              )}
             </TabsContent>
 
             {/* ABA 2: ANEXOS E DOCUMENTOS REAIS */}

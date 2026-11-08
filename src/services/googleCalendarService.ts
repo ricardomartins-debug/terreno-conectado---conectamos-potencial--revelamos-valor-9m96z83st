@@ -118,6 +118,12 @@ const normalizeEvent = (raw: unknown): AgendaEvent | null => {
 const extractEventArray = (data: unknown): unknown[] => {
   if (Array.isArray(data)) return data
   if (!isRecord(data)) return unexpected('lista de eventos', data)
+  // O wrapper pode vir como {response_data:{items|event_data:[...]}}
+  const wrapper = isRecord(data.response_data) ? data.response_data : null
+  if (wrapper) {
+    const inner = extractEventArray(wrapper)
+    return inner.length > 0 || Object.keys(wrapper).length > 0 ? inner : []
+  }
   for (const key of ['items', 'event_data', 'events', 'results', 'data']) {
     const v = data[key]
     if (Array.isArray(v)) return v

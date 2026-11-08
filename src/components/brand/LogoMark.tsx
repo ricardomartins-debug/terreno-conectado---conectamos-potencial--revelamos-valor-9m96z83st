@@ -2,9 +2,9 @@ import { cn } from '@/lib/utils'
 
 interface LogoMarkProps {
   className?: string
-  /** Cor dos traços (quadrados + linha). Padrão: branco quente da marca. */
+  /** Cor dos traços (quadrados + linha). Padrão: grafite oficial da marca. */
   strokeColor?: string
-  /** Cor do ponto final da linha. Padrão: laranja terracota da marca. */
+  /** Cor do ponto final da linha. Padrão: terracota oficial da marca (#B4552D). */
   dotColor?: string
   title?: string
 }
@@ -12,12 +12,12 @@ interface LogoMarkProps {
 /**
  * Marca "Terreno Conectado" (by SOMA): quadrado delimitado por linhas finas,
  * dividido por uma linha vertical, com uma linha horizontal que se estende
- * para fora e termina num ponto laranja sólido.
+ * para fora e termina num ponto terracota sólido (#B4552D).
  */
 export function LogoMark({
   className,
-  strokeColor = '#f5f3ee',
-  dotColor = '#D2571E',
+  strokeColor = '#1C1C1C',
+  dotColor = '#B4552D',
   title,
 }: LogoMarkProps) {
   return (
@@ -42,17 +42,24 @@ export function LogoMark({
 export function LogoLockup({
   className,
   compact = false,
+  inverse = false,
 }: {
   className?: string
   compact?: boolean
+  inverse?: boolean
 }) {
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <LogoMark className="h-7 w-auto" />
+      <LogoMark
+        className="h-7 w-auto"
+        strokeColor={inverse ? '#F2EFE8' : '#1C1C1C'}
+        dotColor="#B4552D"
+      />
       <div className="flex flex-col">
         <span
           className={cn(
-            'font-semibold text-brand-ivory uppercase tracking-[0.35em] leading-tight',
+            'font-semibold uppercase tracking-[0.35em] leading-tight',
+            inverse ? 'text-brand-papel' : 'text-brand-grafite',
             compact ? 'text-sm' : 'text-base',
           )}
         >
@@ -61,7 +68,12 @@ export function LogoLockup({
           Conectado
         </span>
         {!compact ? (
-          <span className="mt-1 text-[10px] tracking-wide text-brand-muted">
+          <span
+            className={cn(
+              'mt-1 text-[10px] tracking-wide',
+              inverse ? 'text-brand-papel/70' : 'text-brand-grafite/60',
+            )}
+          >
             by SOMA Inteligência Imobiliária
           </span>
         ) : null}

@@ -239,7 +239,7 @@ export function NewEventDialog({
               type="submit"
               size="sm"
               disabled={saving}
-              className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+              className="text-xs h-8 bg-brand-terracota hover:bg-brand-terracota-hover text-white gap-1.5 shadow-2xs"
             >
               {saving ? (
                 <>

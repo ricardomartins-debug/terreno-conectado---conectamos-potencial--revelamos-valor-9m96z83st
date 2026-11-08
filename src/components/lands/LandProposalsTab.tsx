@@ -105,7 +105,7 @@ export function LandProposalsTab({ landId, proposals, onRefresh }: LandProposals
           <Button
             size="sm"
             onClick={() => setShowForm(!showForm)}
-            className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+            className="text-xs h-8 gap-1.5 bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{showForm ? 'Fechar' : 'Nova Proposta'}</span>

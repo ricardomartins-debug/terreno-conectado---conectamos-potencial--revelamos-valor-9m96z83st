@@ -113,7 +113,7 @@ export function PartnersPortalView({
           )}
           <Button
             onClick={onOpenNewPartner}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-9 px-4 gap-2 shadow-xs"
+            className="bg-brand-terracota hover:bg-brand-terracota-hover text-white font-medium text-xs h-9 px-4 gap-2 shadow-2xs"
           >
             <Plus className="w-4 h-4" />
             <span>Adicionar Parceiro</span>
@@ -139,7 +139,9 @@ export function PartnersPortalView({
             variant={typeFilter === 'all' ? 'default' : 'outline'}
             onClick={() => setTypeFilter('all')}
             className={`text-xs h-7 px-2.5 ${
-              typeFilter === 'all' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''
+              typeFilter === 'all'
+                ? 'bg-brand-terracota hover:bg-brand-terracota-hover text-white'
+                : ''
             }`}
           >
             Todos ({partners.length})
@@ -151,7 +153,9 @@ export function PartnersPortalView({
               variant={typeFilter === type ? 'default' : 'outline'}
               onClick={() => setTypeFilter(type)}
               className={`text-xs h-7 px-2.5 shrink-0 ${
-                typeFilter === type ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : ''
+                typeFilter === type
+                  ? 'bg-brand-terracota hover:bg-brand-terracota-hover text-white'
+                  : ''
               }`}
             >
               {type}
@@ -176,7 +180,7 @@ export function PartnersPortalView({
           <Button
             size="sm"
             onClick={onOpenNewPartner}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8"
+            className="bg-brand-terracota hover:bg-brand-terracota-hover text-white text-xs h-8 shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5 mr-1.5" /> Adicionar Primeiro Parceiro
           </Button>

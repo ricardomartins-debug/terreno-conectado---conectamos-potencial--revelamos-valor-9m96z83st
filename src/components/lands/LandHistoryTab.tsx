@@ -60,7 +60,7 @@ export function LandHistoryTab({ landId, history, onRefresh }: LandHistoryTabPro
             type="submit"
             size="sm"
             disabled={loading || !comment.trim()}
-            className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white"
+            className="text-xs h-8 bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
           >
             {loading ? 'Salvando...' : 'Salvar no Histórico'}
           </Button>
@@ -83,7 +83,7 @@ export function LandHistoryTab({ landId, history, onRefresh }: LandHistoryTabPro
             {history.map((item) => (
               <div key={item.id} className="relative group">
                 {/* Marcador na linha */}
-                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white ring-2 ring-slate-100" />
+                <div className="absolute -left-[31px] top-1 w-3.5 h-3.5 rounded-full bg-brand-terracota border-2 border-white ring-2 ring-slate-100" />
 
                 <div className="p-3 bg-white border border-slate-200 rounded-xl shadow-2xs space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-slate-400">

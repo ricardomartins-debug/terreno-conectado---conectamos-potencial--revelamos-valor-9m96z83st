@@ -226,7 +226,7 @@ export function KanbanBoard({
             <Button
               size="sm"
               onClick={() => onOpenNewLandModal()}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
+              className="bg-brand-terracota hover:bg-brand-terracota-hover text-white font-medium text-xs h-8 px-3 gap-1.5 shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Novo Terreno</span>
@@ -250,7 +250,7 @@ export function KanbanBoard({
       {/* Board Kanban Horizontal com Scroll */}
       <div className="relative">
         {movingLandId && (
-          <div className="absolute top-2 right-4 z-30 bg-blue-600 text-white text-xs px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 animate-pulse">
+          <div className="absolute top-2 right-4 z-30 bg-brand-terracota text-white text-xs px-3 py-1 rounded-full shadow-md flex items-center gap-1.5 animate-pulse">
             <Sparkles className="w-3.5 h-3.5" />
             Salvando nova etapa...
           </div>

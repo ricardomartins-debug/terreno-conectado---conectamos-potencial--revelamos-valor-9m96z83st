@@ -27,14 +27,14 @@ export function DevelopmentsMapLayerControl({
 
   return (
     <div className="relative">
-      <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-indigo-500/40 shadow-lg shadow-black/40">
+      <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">
         <button
           type="button"
           onClick={onToggleVisible}
           className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap border ${
             visible
-              ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-300'
-              : 'bg-white/5 border-white/10 text-slate-400 hover:text-slate-200'
+              ? 'bg-brand-terracota/12 border-brand-terracota/40 text-brand-terracota'
+              : 'bg-white/60 border-brand-line text-brand-grafite-muted hover:text-brand-grafite'
           }`}
           title={
             visible
@@ -42,12 +42,12 @@ export function DevelopmentsMapLayerControl({
               : 'Exibir marcadores de empreendimentos'
           }
         >
-          <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+          <Building2 className="w-3.5 h-3.5 text-brand-terracota" />
           <span>Empreendimentos ({devsWithCoords.length})</span>
           {visible ? (
-            <Eye className="w-3 h-3 text-indigo-400" />
+            <Eye className="w-3 h-3 text-brand-terracota" />
           ) : (
-            <EyeOff className="w-3 h-3 text-slate-500" />
+            <EyeOff className="w-3 h-3 text-brand-grafite-muted" />
           )}
         </button>
 
@@ -57,8 +57,8 @@ export function DevelopmentsMapLayerControl({
             onClick={() => setOpenFilter((v) => !v)}
             className={`h-8 w-8 ml-1 rounded-lg flex items-center justify-center transition-colors border ${
               selectedCategory !== 'all'
-                ? 'bg-indigo-600 text-white border-indigo-500'
-                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                ? 'bg-brand-terracota text-white border-brand-terracota'
+                : 'bg-white/60 border-brand-line text-brand-grafite hover:bg-brand-papel'
             }`}
             title="Filtrar empreendimentos por categoria"
           >
@@ -69,13 +69,13 @@ export function DevelopmentsMapLayerControl({
 
       {/* Popover flutuante de filtro de categorias */}
       {visible && openFilter && (
-        <div className="absolute top-12 right-0 z-[1100] w-64 p-2.5 rounded-xl bg-[#0b1220]/98 backdrop-blur border border-indigo-500/30 shadow-2xl shadow-black/70 text-xs">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-slate-200 font-semibold">
+        <div className="absolute top-12 right-0 z-[1100] w-64 p-2.5 rounded-xl bg-brand-papel-light/98 backdrop-blur border border-brand-line shadow-2xl text-xs text-brand-grafite">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-brand-line text-brand-grafite font-semibold">
             <span>Filtrar por Categoria</span>
             <button
               type="button"
               onClick={() => setOpenFilter(false)}
-              className="text-slate-400 hover:text-white text-xs px-1"
+              className="text-brand-grafite-muted hover:text-brand-grafite text-xs px-1"
             >
               ✕
             </button>
@@ -90,8 +90,8 @@ export function DevelopmentsMapLayerControl({
               }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
                 selectedCategory === 'all'
-                  ? 'bg-indigo-600 text-white font-medium'
-                  : 'text-slate-300 hover:bg-white/10'
+                  ? 'bg-brand-terracota text-white font-medium'
+                  : 'text-brand-grafite hover:bg-brand-papel'
               }`}
             >
               <span>Todas as categorias</span>
@@ -108,8 +108,8 @@ export function DevelopmentsMapLayerControl({
                 }}
                 className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
                   selectedCategory === cat
-                    ? 'bg-indigo-600 text-white font-medium'
-                    : 'text-slate-300 hover:bg-white/10'
+                    ? 'bg-brand-terracota text-white font-medium'
+                    : 'text-brand-grafite hover:bg-brand-papel'
                 }`}
               >
                 <span className="truncate pr-2">{cat}</span>
@@ -119,8 +119,10 @@ export function DevelopmentsMapLayerControl({
           </div>
 
           {devsWithCoords.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-white/10">
-              <span className="text-[10px] text-slate-400 block mb-1">Localizar no mapa:</span>
+            <div className="mt-2 pt-2 border-t border-brand-line">
+              <span className="text-[10px] text-brand-grafite-muted block mb-1">
+                Localizar no mapa:
+              </span>
               <div className="max-h-28 overflow-y-auto space-y-0.5">
                 {devsWithCoords.slice(0, 8).map((d) => (
                   <button
@@ -130,7 +132,7 @@ export function DevelopmentsMapLayerControl({
                       onFocusDevelopment(d)
                       setOpenFilter(false)
                     }}
-                    className="w-full text-left truncate px-2 py-1 rounded text-[11px] text-slate-300 hover:bg-white/10 hover:text-white"
+                    className="w-full text-left truncate px-2 py-1 rounded text-[11px] text-brand-grafite-muted hover:bg-brand-papel hover:text-brand-grafite"
                   >
                     • {d.name} ({d.city})
                   </button>

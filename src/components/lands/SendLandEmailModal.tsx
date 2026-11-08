@@ -881,8 +881,8 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   {/* Simulação do E-mail HTML */}
                   <div className="border rounded-xl overflow-hidden shadow-sm bg-white">
                     {/* Header */}
-                    <div className="bg-brand-inset text-white p-5">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-brand-orange">
+                    <div className="bg-brand-grafite text-white p-5">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-brand-terracota">
                         Terreno Conectado • by SOMA Inteligência Imobiliária
                       </span>
                       <h2 className="text-lg font-bold mt-1 text-white">Apresentação de Terreno</h2>
@@ -899,8 +899,8 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                       </p>
 
                       {complementaryMessage && (
-                        <div className="p-3.5 bg-slate-100 border-l-4 border-blue-600 rounded text-xs space-y-1">
-                          <span className="font-bold text-blue-800 uppercase tracking-wide text-[10px] block">
+                        <div className="p-3.5 bg-brand-papel border-l-4 border-brand-terracota rounded text-xs space-y-1">
+                          <span className="font-bold text-brand-terracota uppercase tracking-wide text-[10px] block">
                             Mensagem de Acompanhamento
                           </span>
                           <p className="text-slate-700 whitespace-pre-wrap">
@@ -910,8 +910,8 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                       )}
 
                       {/* Resumo técnico */}
-                      <div className="border rounded-lg overflow-hidden text-xs">
-                        <div className="bg-slate-50 p-2.5 font-bold text-blue-800 border-b uppercase tracking-wider text-[11px]">
+                      <div className="border border-brand-line rounded-lg overflow-hidden text-xs">
+                        <div className="bg-brand-papel p-2.5 font-bold text-brand-terracota border-b border-brand-line uppercase tracking-wider text-[11px]">
                           Resumo Executivo do Terreno
                         </div>
                         <div className="divide-y">

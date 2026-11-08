@@ -183,7 +183,7 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
           {!isPartner && canEdit && (
             <Button
               onClick={onOpenNewLand}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 gap-1.5"
+              className="bg-brand-terracota hover:bg-brand-terracota-hover text-white text-xs h-9 gap-1.5 shadow-2xs"
             >
               <Building2 className="w-4 h-4" /> Novo Terreno
             </Button>

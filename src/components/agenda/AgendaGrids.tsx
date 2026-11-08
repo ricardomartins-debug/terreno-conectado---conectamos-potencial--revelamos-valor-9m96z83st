@@ -93,7 +93,7 @@ export function AgendaMonthGrid({
                 <span
                   className={
                     isToday
-                      ? 'bg-blue-600 text-white rounded-full w-5 h-5 inline-flex items-center justify-center'
+                      ? 'bg-brand-terracota text-white rounded-full w-5 h-5 inline-flex items-center justify-center'
                       : ''
                   }
                 >
@@ -177,7 +177,7 @@ export function AgendaWeekGrid({ events, anchor }: { events: AgendaEvent[]; anch
                     <div
                       key={ev.id}
                       title={ev.title}
-                      className="absolute left-0.5 right-0.5 rounded bg-blue-600/90 text-white text-[10px] px-1 py-0.5 overflow-hidden font-medium"
+                      className="absolute left-0.5 right-0.5 rounded bg-brand-terracota/90 text-white text-[10px] px-1 py-0.5 overflow-hidden font-medium"
                       style={{
                         top: `${startHour * HOUR_H}px`,
                         height: `${Math.max(endHour - startHour, 0.5) * HOUR_H - 2}px`,

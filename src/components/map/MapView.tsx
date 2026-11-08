@@ -826,10 +826,10 @@ export function MapView({
             <div style="position:relative; width:36px; height:42px; display:flex; flex-direction:column; align-items:center; cursor:pointer;">
               ${
                 hasPrice
-                  ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:rgba(15,23,42,0.95); color:#c7d2fe; border:1px solid rgba(99,102,241,0.55); border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(0,0,0,0.4);">${escapeHtml(badgeText)}</div>`
+                  ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px solid #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15);">${escapeHtml(badgeText)}</div>`
                   : ''
               }
-              <div style="width:34px; height:34px; border-radius:50%; background:#4f46e5; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
+              <div style="width:34px; height:34px; border-radius:50%; background:#B4552D; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
                   <line x1="9" y1="22" x2="9" y2="22.01"></line>
@@ -845,7 +845,7 @@ export function MapView({
                   <line x1="16" y1="14" x2="16" y2="14.01"></line>
                 </svg>
               </div>
-              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid #4f46e5; margin-top:-2px;"></div>
+              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid #B4552D; margin-top:-2px;"></div>
             </div>
           `,
         })
@@ -868,48 +868,48 @@ export function MapView({
         const fmtSqm = (v: number) =>
           v > 0 ? `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} R$/m²` : '—'
         const rangeHtml = hasPrice
-          ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+          ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>Faixa de tabela:</span>
-              <strong style="color:#ffffff;">${escapeHtml(fmtBrl(priceSummary!.tableMin))} – ${escapeHtml(fmtBrl(priceSummary!.tableMax))}</strong>
+              <strong style="color:#1C1C1C;">${escapeHtml(fmtBrl(priceSummary!.tableMin))} – ${escapeHtml(fmtBrl(priceSummary!.tableMax))}</strong>
             </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>Valor médio:</span>
-              <strong style="color:#a7f3d0;">${escapeHtml(fmtBrl(priceSummary!.tableAvg))}</strong>
-              <span style="color:#94a3b8;">(${priceSummary!.tableCount} un.)</span>
+              <strong style="color:#B4552D;">${escapeHtml(fmtBrl(priceSummary!.tableAvg))}</strong>
+              <span style="color:#8c8c8c;">(${priceSummary!.tableCount} un.)</span>
             </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#cbd5e1;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>R$/m² médio:</span>
-              <strong style="color:#a7f3d0;">${escapeHtml(fmtSqm(priceSummary!.tableAvgSqm))}</strong>
+              <strong style="color:#B4552D;">${escapeHtml(fmtSqm(priceSummary!.tableAvgSqm))}</strong>
             </div>`
-          : `<div style="font-size:11px; color:#94a3b8; font-style:italic;">sem tabela</div>`
+          : `<div style="font-size:11px; color:#8c8c8c; font-style:italic;">sem tabela</div>`
 
         const popupHtml = `
-          <div style="padding:12px 14px; min-width:230px; font-family:sans-serif; background:#0f172a; color:#ffffff; border-radius:10px;">
+          <div style="padding:12px 14px; min-width:230px; font-family:sans-serif; background:#FFFFFF; color:#1C1C1C; border-radius:12px; border:1px solid rgba(28,28,28,0.12); box-shadow:0 8px 24px rgba(28,28,28,0.12);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
-              <span style="font-family:monospace; font-size:10px; font-weight:700; color:#c7d2fe; background:rgba(99,102,241,0.2); padding:2px 6px; border-radius:4px; border:1px solid rgba(99,102,241,0.4);">
+              <span style="font-family:monospace; font-size:10px; font-weight:700; color:#B4552D; background:rgba(180,85,45,0.1); padding:2px 6px; border-radius:4px; border:1px solid rgba(180,85,45,0.25);">
                 EMPREENDIMENTO
               </span>
-              <span style="font-size:10px; font-weight:600; color:#a5b4fc;">${escapeHtml(stageName)}</span>
+              <span style="font-size:10px; font-weight:600; color:#595959;">${escapeHtml(stageName)}</span>
             </div>
-            <div style="font-weight:700; font-size:14px; color:#ffffff; line-height:1.3; margin-bottom:3px;">
+            <div style="font-weight:700; font-size:14px; color:#1C1C1C; line-height:1.3; margin-bottom:3px;">
               ${escapeHtml(dev.name)}
             </div>
-            <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">
-              ${dev.builder ? `Construtora: <strong style="color:#e2e8f0;">${escapeHtml(dev.builder)}</strong><br>` : ''}
+            <div style="font-size:11px; color:#595959; margin-bottom:4px;">
+              ${dev.builder ? `Construtora: <strong style="color:#1C1C1C;">${escapeHtml(dev.builder)}</strong><br>` : ''}
               ${dev.neighborhood ? `${escapeHtml(dev.neighborhood)}, ` : ''}${escapeHtml(dev.city || '')}
             </div>
             ${
               mainCategory
-                ? `<div style="font-size:10px; color:#c7d2fe; margin-bottom:6px; background:rgba(99,102,241,0.12); padding:3px 6px; border-radius:4px;">
+                ? `<div style="font-size:10px; color:#B4552D; margin-bottom:6px; background:rgba(180,85,45,0.08); padding:3px 6px; border-radius:4px; border:1px solid rgba(180,85,45,0.15);">
                     Categoria: ${escapeHtml(mainCategory)}
                   </div>`
                 : ''
             }
-            <div style="display:flex; flex-direction:column; gap:3px; font-size:11px; color:#cbd5e1; margin-bottom:8px; border-top:1px solid rgba(255,255,255,0.1); padding-top:6px;">
+            <div style="display:flex; flex-direction:column; gap:3px; font-size:11px; color:#595959; margin-bottom:8px; border-top:1px solid rgba(28,28,28,0.08); padding-top:6px;">
               ${rangeHtml}
             </div>
             <div style="display:flex; gap:6px;">
-              <button id="btn-popup-dev-intel-${dev.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#4f46e5; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
+              <button id="btn-popup-dev-intel-${dev.id}" type="button" style="display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:#B4552D; color:#ffffff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;">
                 <span>Ver Inteligência de Mercado</span>
                 <span style="font-size:12px;">→</span>
               </button>
@@ -1126,23 +1126,23 @@ export function MapView({
       {/* ---- Barra superior flutuante ---- */}
       <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-start gap-2 sm:gap-3 pointer-events-none">
         {/* Esquerda: logo + badge Satélite HD */}
-        <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-brand-inset/95 backdrop-blur border border-brand-orange/50 shadow-lg shadow-black/40 shrink-0">
-          <div className="w-6 h-6 rounded-full bg-brand-orange/15 border border-brand-orange/60 flex items-center justify-center">
-            <Satellite className="w-3.5 h-3.5 text-brand-orange" />
+        <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md shrink-0">
+          <div className="w-6 h-6 rounded-full bg-brand-terracota/15 border border-brand-terracota/40 flex items-center justify-center">
+            <Satellite className="w-3.5 h-3.5 text-brand-terracota" />
           </div>
-          <span className="text-xs sm:text-sm font-extrabold tracking-[0.2em] text-brand-ivory uppercase whitespace-nowrap">
+          <span className="text-xs sm:text-sm font-extrabold tracking-[0.2em] text-brand-grafite uppercase whitespace-nowrap">
             Terreno Conectado
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-brand-orange/15 border border-brand-orange/40 text-brand-orange text-[10px] font-semibold whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded-full bg-brand-terracota/12 border border-brand-terracota/40 text-brand-terracota text-[10px] font-semibold whitespace-nowrap">
             Satélite HD
           </span>
         </div>
 
         {/* Centro: Subir KMZ + Marcar Nova Área */}
-        <div className="pointer-events-auto flex items-center gap-2 h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 shadow-lg shadow-black/40 shrink-0">
+        <div className="pointer-events-auto flex items-center gap-2 h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md shrink-0">
           <label
             className={cn(
-              'h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#04120a] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors',
+              'h-8 px-3 rounded-lg bg-brand-terracota hover:bg-brand-terracota-hover text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs',
               !canDraw && 'opacity-50 pointer-events-none',
             )}
             title="Importar KML/KMZ/GeoJSON"
@@ -1168,23 +1168,23 @@ export function MapView({
             onClick={() => {
               const map = mapRef.current as any
               if (map?.pm && canDraw) {
-                map.pm.enableDraw('Polygon', { pathOptions: { color: '#10b981' } })
+                map.pm.enableDraw('Polygon', { pathOptions: { color: '#B4552D' } })
               }
             }}
             disabled={!canDraw}
             className={cn(
-              'h-8 px-3 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 text-slate-100 text-xs font-semibold flex items-center gap-1.5 transition-colors',
+              'h-8 px-3 rounded-lg bg-white/70 border border-brand-line hover:bg-brand-papel text-brand-grafite text-xs font-semibold flex items-center gap-1.5 transition-colors',
               !canDraw && 'opacity-50 cursor-not-allowed',
             )}
             title="Desenhar nova área no mapa (também pela toolbar à esquerda)"
           >
-            <span className="w-4 h-4 rounded-full bg-amber-400 text-[#04120a] flex items-center justify-center shrink-0">
+            <span className="w-4 h-4 rounded-full bg-brand-terracota text-white flex items-center justify-center shrink-0">
               <Plus className="w-3 h-3" strokeWidth={3} />
             </span>
             <span className="whitespace-nowrap">Marcar Nova Área</span>
           </button>
           {!canDraw && (
-            <span className="hidden lg:inline-flex h-8 px-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] items-center whitespace-nowrap">
+            <span className="hidden lg:inline-flex h-8 px-2 rounded-lg bg-brand-papel border border-brand-line text-brand-grafite-muted text-[10px] items-center whitespace-nowrap">
               Visualizador: somente consulta
             </span>
           )}
@@ -1203,25 +1203,25 @@ export function MapView({
             onFocusDevelopment={focusDevelopment}
           />
 
-          <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 shadow-lg shadow-black/40">
+          <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">
             <button
               onClick={() => setBaseLayer(baseLayer === 'satellite' ? 'streets' : 'satellite')}
-              className="h-8 px-3 rounded-lg bg-white/5 border border-emerald-500/40 hover:bg-white/10 text-emerald-400 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="h-8 px-3 rounded-lg bg-white/70 border border-brand-line hover:bg-brand-papel text-brand-grafite text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
               title="Alternar entre satélite e ruas"
             >
-              <Layers className="w-4 h-4" />
+              <Layers className="w-4 h-4 text-brand-terracota" />
               <span className="hidden sm:inline">Camadas de Satélite</span>
               <span className="sm:hidden">{baseLayer === 'satellite' ? 'Satélite' : 'Ruas'}</span>
             </button>
           </div>
-          <div className="flex items-center h-10 p-1 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-emerald-500/40 shadow-lg shadow-black/40">
+          <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">
             <button
               onClick={() => setSidebarOpen((v) => !v)}
               className={cn(
                 'h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap border',
                 sidebarOpen
-                  ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                  : 'bg-white/5 border-white/15 text-slate-100 hover:bg-white/10',
+                  ? 'bg-brand-terracota text-white border-brand-terracota'
+                  : 'bg-white/70 border-brand-line text-brand-grafite hover:bg-brand-papel',
               )}
             >
               <FolderOpen className="w-4 h-4" />
@@ -1230,7 +1230,7 @@ export function MapView({
           </div>
           <button
             onClick={toggleFullscreen}
-            className="h-10 w-10 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center shadow-lg shadow-black/40"
+            className="h-10 w-10 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line text-brand-grafite hover:bg-brand-papel flex items-center justify-center shadow-md transition-colors"
             title={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
           >
             {fullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -1248,11 +1248,14 @@ export function MapView({
         />
       </div>
 
-      {/* ---- Mensagens de importação/erros (toast escuro) ---- */}
+      {/* ---- Mensagens de importação/erros (toast claro) ---- */}
       {importMsg && (
-        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1000] max-w-md px-4 py-2.5 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-white/15 text-slate-100 text-xs shadow-xl shadow-black/50 flex items-center gap-2">
+        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[1000] max-w-md px-4 py-2.5 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line text-brand-grafite text-xs shadow-xl flex items-center gap-2">
           <span className="flex-1">{importMsg}</span>
-          <button onClick={() => setImportMsg(null)} className="text-slate-400 hover:text-white">
+          <button
+            onClick={() => setImportMsg(null)}
+            className="text-brand-grafite-muted hover:text-brand-grafite"
+          >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -1262,7 +1265,7 @@ export function MapView({
       {sidebarOpen && (
         <div
           className={cn(
-            'absolute z-[900] bg-[#0b1220]/95 backdrop-blur border border-white/10 rounded-2xl overflow-hidden shadow-2xl shadow-black/60',
+            'absolute z-[900] bg-brand-papel-light/95 backdrop-blur border border-brand-line rounded-2xl overflow-hidden shadow-2xl',
             'inset-x-2 bottom-2 md:inset-x-auto md:top-[64px] md:bottom-3 md:left-3 md:w-[340px]',
           )}
         >
@@ -1299,12 +1302,12 @@ export function MapView({
       {/* ---- Painel de medida do último desenho ---- */}
       {activeMeasure && (
         <div className={cn('absolute bottom-6 z-[800] transition-[left] duration-200', shiftClass)}>
-          <div className="bg-[#0b1220]/95 backdrop-blur rounded-xl shadow-xl shadow-black/50 border border-white/10 p-3 max-w-xs text-xs space-y-1">
+          <div className="bg-brand-papel-light/95 backdrop-blur rounded-xl shadow-xl border border-brand-line p-3 max-w-xs text-xs space-y-1 text-brand-grafite">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-slate-100">Medidas do desenho</span>
+              <span className="font-semibold text-brand-grafite">Medidas do desenho</span>
               <button
                 onClick={() => setActiveMeasure(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-brand-grafite-muted hover:text-brand-grafite"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1312,20 +1315,20 @@ export function MapView({
             {activeMeasure.area_sqm > 0 && (
               <>
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-400">Área</span>
-                  <span className="font-medium text-slate-100">
+                  <span className="text-brand-grafite-muted">Área</span>
+                  <span className="font-medium text-brand-grafite">
                     {measureFmtM2(activeMeasure.area_sqm)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-400">Hectares</span>
-                  <span className="font-medium text-slate-100">
+                  <span className="text-brand-grafite-muted">Hectares</span>
+                  <span className="font-medium text-brand-grafite">
                     {measureFmtHa(activeMeasure.area_hectares)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-400">Perímetro</span>
-                  <span className="font-medium text-slate-100">
+                  <span className="text-brand-grafite-muted">Perímetro</span>
+                  <span className="font-medium text-brand-grafite">
                     {measureFmtM(activeMeasure.perimeter_m)}
                   </span>
                 </div>
@@ -1333,24 +1336,24 @@ export function MapView({
             )}
             {activeMeasure.line_length_m > 0 && (
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">Distância</span>
-                <span className="font-medium text-slate-100">
+                <span className="text-brand-grafite-muted">Distância</span>
+                <span className="font-medium text-brand-grafite">
                   {measureFmtM(activeMeasure.line_length_m)}
                 </span>
               </div>
             )}
             {activeMeasure.segments.length > 0 && (
               <details className="pt-1">
-                <summary className="cursor-pointer text-slate-400">
+                <summary className="cursor-pointer text-brand-grafite-muted">
                   Segmentos ({activeMeasure.segments.length})
                 </summary>
                 <div className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
                   {activeMeasure.segments.map((s) => (
                     <div key={s.index} className="flex justify-between text-[10px]">
-                      <span className="text-slate-500 font-mono">
+                      <span className="text-brand-grafite-muted font-mono">
                         {s.index + 1}: {s.from[1].toFixed(6)}, {s.from[0].toFixed(6)}
                       </span>
-                      <span className="text-slate-300">{measureFmtM(s.distance_m)}</span>
+                      <span className="text-brand-grafite">{measureFmtM(s.distance_m)}</span>
                     </div>
                   ))}
                 </div>
@@ -1358,12 +1361,12 @@ export function MapView({
             )}
             {activeMeasure.vertices.length > 0 && (
               <details>
-                <summary className="cursor-pointer text-slate-400">
+                <summary className="cursor-pointer text-brand-grafite-muted">
                   Vértices ({activeMeasure.vertices.length})
                 </summary>
                 <div id="vertex-list" className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
                   {activeMeasure.vertices.map((v) => (
-                    <div key={v.index} className="text-[10px] text-slate-500 font-mono">
+                    <div key={v.index} className="text-[10px] text-brand-grafite-muted font-mono">
                       {v.index + 1}: {v.lat.toFixed(6)}, {v.lng.toFixed(6)}
                     </div>
                   ))}
@@ -1371,10 +1374,10 @@ export function MapView({
               </details>
             )}
             {canDraw && selectedDraw && (
-              <div className="flex gap-1.5 pt-1 border-t border-white/10">
+              <div className="flex gap-1.5 pt-2 border-t border-brand-line">
                 <button
                   onClick={() => setSaveDialog({ open: true, info: selectedDraw })}
-                  className="flex-1 h-7 rounded-lg bg-emerald-500 text-[#04120a] text-[11px] font-bold hover:bg-emerald-400"
+                  className="flex-1 h-7 rounded-lg bg-brand-terracota text-white text-[11px] font-bold hover:bg-brand-terracota-hover transition-colors shadow-2xs"
                 >
                   Salvar
                 </button>
@@ -1397,13 +1400,13 @@ export function MapView({
                       setSelectedDraw(info)
                     }
                   }}
-                  className="flex-1 h-7 rounded-lg border border-white/15 text-slate-100 text-[11px] hover:bg-white/10"
+                  className="flex-1 h-7 rounded-lg border border-brand-line bg-white text-brand-grafite text-[11px] hover:bg-brand-papel transition-colors"
                 >
                   Duplicar
                 </button>
                 <button
                   onClick={() => startNewLandFromDraw(selectedDraw)}
-                  className="flex-1 h-7 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20"
+                  className="flex-1 h-7 rounded-lg border border-brand-terracota/30 bg-brand-terracota/10 text-brand-terracota text-[11px] font-semibold hover:bg-brand-terracota/20 transition-colors"
                 >
                   Novo terreno
                 </button>

@@ -6,51 +6,49 @@ import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
 
 /* ============================================================
    Terreno Conectado (by SOMA Inteligência Imobiliária)
-   Tema escuro da marca: fundo quase preto (#1a1a18), texto
-   branco quente, laranja terracota (#d2571e) como destaque.
+   Tema claro oficial da marca:
+   - Papel: #F2EFE8 (fundo creme/off-white de todas as telas)
+   - Grafite: #1C1C1C (texto/elementos escuros)
+   - Terracota: #B4552D (cor de destaque: botões primários, links,
+     estados ativos, badges, focos)
 
-   IMPORTANTE: o app foi construído com utilitários claros
-   (bg-white, text-slate-900, text-blue-600, text-indigo-600...).
-   Em vez de reescrever centenas de classes, as paletas slate,
-   gray, zinc, stone e neutral foram REMAPEADAS para uma escala
-   de cinzas QUENTES INVERTIDA (nível 50 = mais escuro → 950 =
-   claro), e as paletas de ação (blue, indigo, violet, sky, cyan,
-   emerald, teal) para a família LARANJA da marca. Assim todo o
-   app herda o tema escuro mantendo a hierarquia visual original.
+   Remapeamento:
+   As paletas de cinza (slate, gray, zinc, stone, neutral) são
+   calibradas numa escala quente baseada no Grafite #1C1C1C e
+   Papel #F2EFE8 (50 = mais claro → 950 = mais escuro).
+   As paletas de ação herdadas (blue, indigo, sky, cyan, violet,
+   purple) apontam para a família Terracota #B4552D.
    ============================================================ */
 
 const tc = (hex: string) => ({ DEFAULT: hex })
 
 const neutrals: Record<string, string> = {
-  50: '#151513',
-  100: '#1a1a18',
-  200: '#222220',
-  300: '#2e2e2b',
-  400: '#3a3a36',
-  500: '#6b675e',
-  600: '#8a857b',
-  700: '#a6a29a',
-  800: '#c6c2b8',
-  900: '#e2dfd6',
-  950: '#f5f3ee',
+  50: '#FAF8F5',
+  100: '#F2EFE8', // Papel base
+  200: '#E5E1D8',
+  300: '#D4CEBF',
+  400: '#A8A190',
+  500: '#7A7465',
+  600: '#544F44',
+  700: '#38342C',
+  800: '#26231E',
+  900: '#1C1C1C', // Grafite base
+  950: '#121212',
 }
 
-const warmAction = (base: string, hover: string, hi: string): Record<string, string> => ({
-  50: 'rgba(210, 87, 30, 0.10)',
-  100: 'rgba(210, 87, 30, 0.16)',
-  200: 'rgba(210, 87, 30, 0.30)',
-  300: 'rgba(210, 87, 30, 0.48)',
-  400: base,
-  500: base,
-  600: base,
-  700: hover,
-  800: hi,
-  900: '#e8895a',
-  950: '#f2a87e',
-})
-
-const brandOrange = warmAction('#d2571e', '#e06428', '#ef824d')
-const brandAmber = warmAction('#d96f24', '#e57e33', '#f09554')
+const terracotaAction: Record<string, string> = {
+  50: '#FAF1ED',
+  100: '#F3E1DA',
+  200: '#E8C5B8',
+  300: '#D7A28F',
+  400: '#C5785B',
+  500: '#B4552D', // Terracota oficial
+  600: '#A14A24', // Hover
+  700: '#873B1B', // Active
+  800: '#6D2D14',
+  900: '#4D1D0B',
+  950: '#311105',
+}
 
 export default {
   darkMode: ['class'],
@@ -130,17 +128,30 @@ export default {
           5: 'hsl(var(--chart-5))',
         },
 
-        /* ---- Paleta da marca ---- */
+        /* ---- Paleta oficial da marca ---- */
         brand: {
-          bg: tc('#1a1a18'),
-          raised: tc('#222220'),
-          inset: tc('#131311'),
-          ivory: tc('#f5f3ee'),
-          muted: tc('#a6a29a'),
-          orange: tc('#d2571e'),
-          'orange-hover': tc('#e06428'),
-          amber: tc('#d96f24'),
-          line: 'rgba(245, 243, 238, 0.12)',
+          papel: tc('#F2EFE8'),
+          'papel-light': tc('#FAF8F5'),
+          'papel-card': tc('#FAF8F5'),
+          'papel-dark': tc('#E5E1D8'),
+          grafite: tc('#1C1C1C'),
+          'grafite-muted': tc('#6E685C'),
+          terracota: tc('#B4552D'),
+          'terracota-hover': tc('#A14A24'),
+          'terracota-active': tc('#873B1B'),
+          'terracota-light': tc('#FAF1ED'),
+          line: 'rgba(28, 28, 28, 0.12)',
+          'line-strong': 'rgba(28, 28, 28, 0.20)',
+
+          /* Aliases de compatibilidade */
+          bg: tc('#F2EFE8'),
+          raised: tc('#FAF8F5'),
+          inset: tc('#EBE7DF'),
+          ivory: tc('#1C1C1C'),
+          muted: tc('#6E685C'),
+          orange: tc('#B4552D'),
+          'orange-hover': tc('#A14A24'),
+          amber: tc('#B4552D'),
         },
 
         /* ---- Remapeamento das paletas usadas no código legado ---- */
@@ -149,82 +160,94 @@ export default {
         zinc: neutrals,
         stone: neutrals,
         neutral: neutrals,
-        white: { DEFAULT: '#f5f3ee' },
-        black: { DEFAULT: '#0e0e0d' },
-        blue: brandOrange,
-        indigo: brandOrange,
-        sky: brandOrange,
-        cyan: brandOrange,
-        violet: brandAmber,
-        purple: brandAmber,
-        fuchsia: brandAmber,
-        emerald: brandOrange,
-        teal: brandOrange,
+        white: { DEFAULT: '#FAF8F5' },
+        black: { DEFAULT: '#1C1C1C' },
+        blue: terracotaAction,
+        indigo: terracotaAction,
+        sky: terracotaAction,
+        cyan: terracotaAction,
+        violet: terracotaAction,
+        purple: terracotaAction,
+        fuchsia: terracotaAction,
+        emerald: {
+          50: '#F0F9F3',
+          100: '#DCF1E2',
+          200: '#BCE4C7',
+          300: '#94D2A5',
+          400: '#5EBA78',
+          500: '#3D9E59',
+          600: '#2E8045',
+          700: '#256537',
+          800: '#1F502D',
+          900: '#1A4226',
+          950: '#0E2415',
+        },
         green: {
-          50: 'rgba(60, 140, 80, 0.12)',
-          100: 'rgba(60, 140, 80, 0.18)',
-          200: 'rgba(60, 140, 80, 0.32)',
-          300: 'rgba(74, 170, 96, 0.5)',
-          400: '#4aaa60',
-          500: '#3f9a54',
-          600: '#378549',
-          700: '#2f703e',
-          800: '#7dc290',
-          900: '#a4d8b0',
-          950: '#c8ecd2',
+          50: '#F0F9F3',
+          100: '#DCF1E2',
+          200: '#BCE4C7',
+          300: '#94D2A5',
+          400: '#5EBA78',
+          500: '#3D9E59',
+          600: '#2E8045',
+          700: '#256537',
+          800: '#1F502D',
+          900: '#1A4226',
+          950: '#0E2415',
         },
         red: {
-          50: 'rgba(220, 60, 60, 0.12)',
-          100: 'rgba(220, 60, 60, 0.2)',
-          200: 'rgba(220, 60, 60, 0.35)',
-          300: 'rgba(235, 90, 90, 0.55)',
-          400: '#e46a6a',
-          500: '#d94848',
-          600: '#c93a3a',
-          700: '#b33131',
-          800: '#ee8f8f',
-          900: '#f5b3b3',
-          950: '#fad4d4',
+          50: '#FEF2F2',
+          100: '#FEE2E2',
+          200: '#FECACA',
+          300: '#FCA5A5',
+          400: '#F87171',
+          500: '#EF4444',
+          600: '#DC2626',
+          700: '#B91C1C',
+          800: '#991B1B',
+          900: '#7F1D1D',
+          950: '#450A0A',
+        },
+        rose: {
+          50: '#FFF1F2',
+          100: '#FFE4E6',
+          200: '#FECDD3',
+          300: '#FDA4AF',
+          400: '#FB7185',
+          500: '#F43F5E',
+          600: '#E11D48',
+          700: '#BE123C',
+          800: '#9F1239',
+          900: '#881337',
+          950: '#4C0519',
         },
         yellow: {
-          50: 'rgba(214, 158, 46, 0.12)',
-          100: 'rgba(214, 158, 46, 0.2)',
-          200: 'rgba(214, 158, 46, 0.35)',
-          300: 'rgba(228, 178, 66, 0.55)',
-          400: '#e4b242',
-          500: '#d6a02e',
-          600: '#c08c24',
-          700: '#a5771d',
-          800: '#eccd77',
-          900: '#f4de9f',
-          950: '#faeec4',
+          50: '#FEFCE8',
+          100: '#FEF9C3',
+          200: '#FEF08A',
+          300: '#FDE047',
+          400: '#FACC15',
+          500: '#EAB308',
+          600: '#CA8A04',
+          700: '#A16207',
+          800: '#854D0E',
+          900: '#713F12',
+          950: '#422006',
         },
         amber: {
-          50: 'rgba(226, 130, 60, 0.12)',
-          100: 'rgba(226, 130, 60, 0.18)',
-          200: 'rgba(226, 130, 60, 0.32)',
-          300: 'rgba(236, 150, 84, 0.55)',
-          400: '#ec9654',
-          500: '#e2823c',
-          600: '#d96f24',
-          700: '#c25f1a',
-          800: '#f0b47e',
-          900: '#f6caa3',
-          950: '#fbe0c7',
+          50: '#FFFBEB',
+          100: '#FEF3C7',
+          200: '#FDE68A',
+          300: '#FCD34D',
+          400: '#FBBF24',
+          500: '#F59E0B',
+          600: '#D97706',
+          700: '#B45309',
+          800: '#92400E',
+          900: '#78350F',
+          950: '#451A03',
         },
-        orange: {
-          50: 'rgba(210, 87, 30, 0.10)',
-          100: 'rgba(210, 87, 30, 0.16)',
-          200: 'rgba(210, 87, 30, 0.30)',
-          300: 'rgba(224, 100, 40, 0.55)',
-          400: '#e06428',
-          500: '#d2571e',
-          600: '#c2571f',
-          700: '#a8461a',
-          800: '#ef824d',
-          900: '#f6a377',
-          950: '#fbc4a1',
-        },
+        orange: terracotaAction,
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -236,8 +259,8 @@ export default {
         height: 'height',
       },
       boxShadow: {
-        subtle: '0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px 0 rgba(0, 0, 0, 0.3)',
-        elevation: '0 4px 20px rgba(0, 0, 0, 0.45)',
+        subtle: '0 1px 3px 0 rgba(28, 28, 28, 0.08), 0 1px 2px 0 rgba(28, 28, 28, 0.04)',
+        elevation: '0 4px 20px rgba(28, 28, 28, 0.10)',
       },
       transitionTimingFunction: {
         apple: 'cubic-bezier(0.42, 0, 0.58, 1)',

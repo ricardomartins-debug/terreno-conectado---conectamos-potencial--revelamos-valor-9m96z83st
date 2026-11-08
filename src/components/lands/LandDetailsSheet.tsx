@@ -119,7 +119,7 @@ function PartnerQuickComment({
           type="submit"
           size="sm"
           disabled={sending || !comment.trim()}
-          className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+          className="h-8 text-xs bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
         >
           {sending ? 'Enviando...' : 'Comentar'}
         </Button>
@@ -573,8 +573,8 @@ export function LandDetailsSheet({
                             </div>
                           ) : (
                             <p className="text-[11px] text-slate-400 italic pt-0.5">
-                              Dados documentais e de contato direto sob gestão exclusiva da
-                              SOMA Inteligência Imobiliária.
+                              Dados documentais e de contato direto sob gestão exclusiva da SOMA
+                              Inteligência Imobiliária.
                             </p>
                           )}
                           {owner.preferences && !isPartner && (

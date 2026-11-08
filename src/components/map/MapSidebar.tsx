@@ -1,7 +1,7 @@
-// Painel lateral "Terrenos Demarcados" — tema escuro flutuante sobre o mapa.
+// Painel lateral "Terrenos Demarcados" — tema claro Papel/Grafite/Terracota flutuante sobre o mapa.
 // Lista num fluxo único: terrenos do cadastro primeiro, depois desenhos e
 // arquivos importados (badge KMZ). Toda a lógica de vínculo/exportação/exclusão
-// é a mesma de antes — aqui muda apenas a apresentação.
+// é a mesma de antes — apresentação ajustada à identidade da marca.
 import { useEffect, useMemo, useState } from 'react'
 import {
   Search,
@@ -141,7 +141,7 @@ export function MapSidebar({
         kind: 'land',
         id: land.id,
         name: land.name,
-        color: stage?.color || '#94a3b8',
+        color: stage?.color || '#B4552D',
         areaSqm,
         perimeterM,
         origin: primaryOrigin,
@@ -160,7 +160,7 @@ export function MapSidebar({
         kind: 'attachment',
         id: att.documentId,
         name: `${land?.name || 'Terreno'} — ${att.fileName}`,
-        color: stage?.color || '#3b82f6',
+        color: stage?.color || '#B4552D',
         areaSqm: att.totalAreaSqm || null,
         perimeterM: null,
         origin: att.fileName,
@@ -175,7 +175,7 @@ export function MapSidebar({
       const fileRec = fileId ? fileById.get(fileId) : undefined
       const linkedLand = f.land_id ? landById.get(f.land_id) : undefined
       const linkedStage = linkedLand?.stage_id ? stageById[linkedLand.stage_id] : undefined
-      const drawColor = linkedStage?.color || (fileId ? '#f97316' : '#10b981')
+      const drawColor = linkedStage?.color || (fileId ? '#B4552D' : '#10b981')
       out.push({
         key: `feat:${f.id}`,
         kind: fileId ? 'import' : 'draw',
@@ -206,19 +206,21 @@ export function MapSidebar({
   }, [items, query])
 
   return (
-    <div className="flex flex-col h-full w-full overflow-hidden bg-[#0b1220] text-slate-100 shadow-2xl shadow-black/50">
+    <div className="flex flex-col h-full w-full overflow-hidden bg-brand-papel-light text-brand-grafite shadow-2xl">
       {/* Cabeçalho */}
-      <div className="p-4 border-b border-white/10 flex items-start gap-3 shrink-0">
-        <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-          <Layers className="w-4 h-4 text-emerald-400" />
+      <div className="p-4 border-b border-brand-line flex items-start gap-3 shrink-0 bg-brand-papel/60">
+        <div className="w-9 h-9 rounded-lg bg-brand-terracota/12 border border-brand-terracota/30 flex items-center justify-center shrink-0">
+          <Layers className="w-4 h-4 text-brand-terracota" />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-bold text-white leading-tight">Terrenos Demarcados</h2>
-          <p className="text-[11px] text-slate-400 mt-0.5">{totalCount} áreas no mapa</p>
+          <h2 className="text-sm font-bold text-brand-grafite leading-tight">
+            Terrenos Demarcados
+          </h2>
+          <p className="text-[11px] text-brand-grafite-muted mt-0.5">{totalCount} áreas no mapa</p>
         </div>
         <button
           onClick={onClose}
-          className="text-slate-400 hover:text-white transition-colors p-1 -m-1"
+          className="text-brand-grafite-muted hover:text-brand-grafite transition-colors p-1 -m-1"
           title="Fechar painel"
         >
           <X className="w-5 h-5" />
@@ -226,19 +228,19 @@ export function MapSidebar({
       </div>
 
       {/* Busca */}
-      <div className="p-3 border-b border-white/10 shrink-0">
+      <div className="p-3 border-b border-brand-line shrink-0">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-brand-grafite-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filtrar por nome, KMZ ou local..."
-            className="h-10 text-sm pl-9 bg-white/5 border-white/10 text-white placeholder:text-slate-500 rounded-lg focus-visible:ring-emerald-500/40"
+            className="h-10 text-sm pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 rounded-lg focus-visible:ring-brand-terracota"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-brand-grafite-muted hover:text-brand-grafite"
             >
               <X className="w-4 h-4" />
             </button>
@@ -249,7 +251,7 @@ export function MapSidebar({
       {/* Lista de cards */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {filtered.length === 0 && (
-          <div className="p-6 text-center text-xs text-slate-500">
+          <div className="p-6 text-center text-xs text-brand-grafite-muted">
             {totalCount === 0
               ? 'Nenhuma área demarcada ainda. Desenhe no mapa ou importe um KMZ.'
               : 'Nenhum item encontrado para este filtro.'}
@@ -301,7 +303,7 @@ export function MapSidebar({
   )
 }
 
-// ---- Card escuro de terreno/desenho ----
+// ---- Card claro de terreno/desenho ----
 function PanelCard({
   item,
   expanded,
@@ -320,27 +322,29 @@ function PanelCard({
   children?: React.ReactNode
 }) {
   return (
-    <div className="rounded-xl bg-[#131c2e] border border-white/10 p-3 space-y-2 hover:border-white/20 transition-colors">
+    <div className="rounded-xl bg-white border border-brand-line p-3 space-y-2 hover:border-brand-line-strong transition-colors shadow-2xs">
       <div className="flex items-start gap-2.5">
         <span
-          className="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/20"
+          className="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-brand-line"
           style={{ backgroundColor: item.color }}
         />
         <button
           onClick={onToggleExpand || onVisualize}
           className={cn('flex-1 min-w-0 text-left', !onToggleExpand && 'cursor-pointer')}
         >
-          <span className="text-sm font-semibold text-white truncate block">{item.name}</span>
+          <span className="text-sm font-semibold text-brand-grafite truncate block">
+            {item.name}
+          </span>
         </button>
         {item.isKmz && (
-          <span className="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 text-slate-200 text-[10px] font-semibold tracking-wide shrink-0">
+          <span className="px-1.5 py-0.5 rounded-md bg-brand-papel border border-brand-line text-brand-grafite text-[10px] font-semibold tracking-wide shrink-0">
             KMZ
           </span>
         )}
         {onToggleExpand && (
           <ChevronDown
             className={cn(
-              'w-4 h-4 text-slate-500 mt-0.5 shrink-0 transition-transform',
+              'w-4 h-4 text-brand-grafite-muted mt-0.5 shrink-0 transition-transform',
               expanded && 'rotate-180',
             )}
           />
@@ -348,16 +352,16 @@ function PanelCard({
       </div>
 
       {(item.areaSqm || item.perimeterM) && (
-        <div className="rounded-lg bg-black/30 px-2.5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <div className="rounded-lg bg-brand-papel px-2.5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs border border-brand-line/60">
           {item.areaSqm ? (
-            <span className="flex items-center gap-1.5 text-slate-200">
-              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="flex items-center gap-1.5 text-brand-grafite">
+              <MapPin className="w-3.5 h-3.5 text-brand-terracota shrink-0" />
               {fmtHaM2(item.areaSqm)}
             </span>
           ) : null}
           {item.perimeterM ? (
-            <span className="flex items-center gap-1.5 text-slate-200">
-              <Ruler className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="flex items-center gap-1.5 text-brand-grafite">
+              <Ruler className="w-3.5 h-3.5 text-brand-terracota shrink-0" />
               {formatMeters(item.perimeterM)}
             </span>
           ) : null}
@@ -365,9 +369,8 @@ function PanelCard({
       )}
 
       {item.origin && (
-        <div className="text-[11px] text-slate-400 truncate">
-          <span className="text-slate-500">Origem:</span>{' '}
-          <span className="text-slate-200 font-medium">{item.origin}</span>
+        <div className="text-[11px] text-brand-grafite-muted truncate">
+          <span>Origem:</span> <span className="text-brand-grafite font-medium">{item.origin}</span>
         </div>
       )}
 
@@ -375,7 +378,7 @@ function PanelCard({
         <div className="flex items-center gap-3">
           <button
             onClick={onVisualize}
-            className="flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors"
+            className="flex items-center gap-1 text-xs font-semibold text-brand-terracota hover:underline transition-colors"
             title="Abrir ficha do terreno"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -384,7 +387,7 @@ function PanelCard({
           {onNavigateToLand && (
             <button
               onClick={onNavigateToLand}
-              className="flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+              className="flex items-center gap-1 text-xs font-medium text-brand-grafite-muted hover:text-brand-grafite transition-colors"
               title="Ir para o card no painel de terrenos"
             >
               <span>Card no painel</span>
@@ -395,7 +398,7 @@ function PanelCard({
         {onDelete && (
           <button
             onClick={onDelete}
-            className="flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300 transition-colors"
+            className="flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700 transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Excluir
@@ -439,8 +442,8 @@ function LandExpandedDetails({
   onDeleteFeature?: (feature: GeoFeatureRecord) => void
 }) {
   return (
-    <div className="pt-3 mt-1 border-t border-white/10 space-y-2">
-      <div className="text-[11px] text-slate-400 space-y-1">
+    <div className="pt-3 mt-1 border-t border-brand-line space-y-2">
+      <div className="text-[11px] text-brand-grafite-muted space-y-1">
         <DetailRow label="Código" value={land.code} mono />
         <DetailRow label="Cidade" value={land.city || '—'} />
         <DetailRow label="Endereço" value={land.address || '—'} />
@@ -467,7 +470,7 @@ function LandExpandedDetails({
       <Button
         size="sm"
         variant="outline"
-        className="w-full h-7 text-[11px] border-white/15 bg-white/5 text-slate-100 hover:bg-white/10 hover:text-white"
+        className="w-full h-7 text-[11px] border-brand-line bg-brand-papel text-brand-grafite hover:bg-brand-papel-dark"
         onClick={() => onSelectLand(land)}
       >
         Abrir cadastro completo
@@ -475,17 +478,19 @@ function LandExpandedDetails({
 
       {features.length > 0 && (
         <div className="space-y-1">
-          <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">
+          <div className="text-[10px] font-semibold text-brand-grafite-muted uppercase tracking-wide">
             Áreas delimitadas
           </div>
           {features.map((f) => (
             <div
               key={f.id}
-              className="flex items-center justify-between text-[11px] bg-white/5 border border-white/10 rounded-lg px-2 py-1.5"
+              className="flex items-center justify-between text-[11px] bg-brand-papel border border-brand-line rounded-lg px-2 py-1.5"
             >
               <div className="min-w-0">
-                <div className="truncate font-medium text-slate-200">{f.label || f.geom_type}</div>
-                <div className="text-[10px] text-slate-500">
+                <div className="truncate font-medium text-brand-grafite">
+                  {f.label || f.geom_type}
+                </div>
+                <div className="text-[10px] text-brand-grafite-muted">
                   {f.geom_type}
                   {f.area_sqm ? ` • ${Math.round(f.area_sqm).toLocaleString('pt-BR')} m²` : ''}
                 </div>
@@ -495,7 +500,7 @@ function LandExpandedDetails({
                   {onEditFeature && (
                     <button
                       onClick={() => onEditFeature(f)}
-                      className="text-emerald-400 hover:text-emerald-300 text-[10px]"
+                      className="text-brand-terracota hover:underline text-[10px]"
                       title="Editar"
                     >
                       editar
@@ -504,7 +509,7 @@ function LandExpandedDetails({
                   {onDeleteFeature && (
                     <button
                       onClick={() => onDeleteFeature(f)}
-                      className="text-red-400 hover:text-red-300 text-[10px]"
+                      className="text-red-600 hover:underline text-[10px]"
                       title="Excluir"
                     >
                       excluir
@@ -547,9 +552,9 @@ function DetailRow({
 }) {
   return (
     <div className="flex justify-between gap-2">
-      <span className="text-slate-500 shrink-0">{label}</span>
+      <span className="text-brand-grafite-muted shrink-0">{label}</span>
       <span
-        className={cn('text-slate-200 text-right truncate', mono && 'font-mono')}
+        className={cn('text-brand-grafite text-right truncate', mono && 'font-mono')}
         style={valueStyle}
       >
         {value}
@@ -576,8 +581,8 @@ function LandDocumentsCount({ landId }: { landId: string }) {
   }, [landId])
 
   return (
-    <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-      <FileText className="w-3 h-3 text-slate-500" />
+    <div className="flex items-center gap-1.5 text-[11px] text-brand-grafite-muted">
+      <FileText className="w-3 h-3 text-brand-grafite-muted" />
       <span>
         {count === null
           ? 'Carregando documentos…'
@@ -623,11 +628,11 @@ function FileRow({
   }, [])
 
   return (
-    <div className="bg-white/5 border border-white/10 rounded-lg px-2 py-2 space-y-1.5">
+    <div className="bg-brand-papel border border-brand-line rounded-lg px-2 py-2 space-y-1.5">
       <div className="flex items-center justify-between gap-1">
         <div className="min-w-0">
-          <div className="text-[11px] font-medium text-slate-200 truncate">{file.name}</div>
-          <div className="text-[10px] text-slate-500">
+          <div className="text-[11px] font-medium text-brand-grafite truncate">{file.name}</div>
+          <div className="text-[10px] text-brand-grafite-muted">
             {(file.source_format || 'arquivo').toUpperCase()} • {file.feature_count || 0} elemento
             {file.feature_count === 1 ? '' : 's'}
           </div>
@@ -637,8 +642,8 @@ function FileRow({
           className={cn(
             'text-[10px] px-1.5 py-0.5 rounded border shrink-0',
             file.is_visible
-              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-              : 'bg-white/5 border-white/10 text-slate-400',
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+              : 'bg-brand-papel-dark border-brand-line text-brand-grafite-muted',
           )}
         >
           {file.is_visible ? 'visível' : 'oculto'}
@@ -649,10 +654,10 @@ function FileRow({
           value={landTarget || 'none'}
           onValueChange={(v) => setLandTarget(v === 'none' ? '' : v)}
         >
-          <SelectTrigger className="h-6 text-[10px] flex-1 bg-white/5 border-white/10 text-slate-200">
+          <SelectTrigger className="h-6 text-[10px] flex-1 bg-white border-brand-line text-brand-grafite">
             <SelectValue placeholder="Vincular a terreno…" />
           </SelectTrigger>
-          <SelectContent className="bg-[#0d1526] border-white/10 text-slate-200">
+          <SelectContent className="bg-brand-papel-light border-brand-line text-brand-grafite">
             <SelectItem value="none">Sem vínculo</SelectItem>
             {(lands?.length ? lands : landsList).map((l) => (
               <SelectItem key={l.id} value={l.id}>
@@ -664,7 +669,7 @@ function FileRow({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-1.5 text-[10px] text-emerald-400 hover:text-emerald-300 hover:bg-white/10"
+          className="h-6 px-1.5 text-[10px] text-brand-terracota hover:bg-brand-papel-dark"
           onClick={() => onLinkFile(file, landTarget)}
           disabled={!canEdit}
         >
@@ -674,13 +679,13 @@ function FileRow({
       <div className="flex items-center gap-2">
         <button
           onClick={() => onExportFile(file)}
-          className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-0.5"
+          className="text-[10px] text-brand-terracota hover:underline flex items-center gap-0.5"
         >
           <FileDown className="w-3 h-3" /> exportar KML
         </button>
         <button
           onClick={() => onDeleteFile(file)}
-          className="text-[10px] text-red-400 hover:text-red-300 flex items-center gap-0.5"
+          className="text-[10px] text-red-600 hover:underline flex items-center gap-0.5"
         >
           <Trash2 className="w-3 h-3" /> excluir arquivo
         </button>

@@ -112,7 +112,7 @@ export function LandTasksTab({ landId, landCodeName, tasks, onRefresh }: LandTas
           <Button
             size="sm"
             onClick={() => setShowForm(!showForm)}
-            className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+            className="text-xs h-8 gap-1.5 bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{showForm ? 'Fechar' : 'Nova Tarefa'}</span>
@@ -218,7 +218,7 @@ export function LandTasksTab({ landId, landCodeName, tasks, onRefresh }: LandTas
               type="submit"
               size="sm"
               disabled={loading}
-              className="text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white"
+              className="text-xs h-8 bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
             >
               {loading ? 'Salvando...' : 'Agendar Tarefa'}
             </Button>

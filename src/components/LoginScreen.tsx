@@ -39,69 +39,69 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="min-h-screen login-hero flex items-center justify-center p-4">
+    <div className="min-h-screen login-hero flex items-center justify-center p-4 bg-brand-papel">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center mb-5">
-            <LogoMark className="h-16 w-auto" />
+            <LogoMark className="h-16 w-auto" strokeColor="#1C1C1C" dotColor="#B4552D" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-[0.3em] uppercase text-brand-ivory">
+          <h1 className="text-2xl font-semibold tracking-[0.3em] uppercase text-brand-grafite">
             Terreno
             <br />
             Conectado
           </h1>
-          <p className="text-xs text-brand-muted mt-2 tracking-wide">
+          <p className="text-xs text-brand-grafite-muted mt-2 tracking-wide font-medium">
             by SOMA Inteligência Imobiliária
           </p>
         </div>
 
-        <Card className="border-brand-line bg-brand-raised">
+        <Card className="border-brand-line bg-brand-papel-light shadow-md">
           <CardHeader className="space-y-1">
-            <CardTitle className="text-xl font-semibold text-brand-ivory">
+            <CardTitle className="text-xl font-semibold text-brand-grafite">
               Acessar Sistema
             </CardTitle>
-            <CardDescription className="text-brand-muted">
+            <CardDescription className="text-brand-grafite-muted">
               Entre com suas credenciais corporativas para gerenciar a carteira de terrenos.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="p-3 text-sm text-red-300 bg-red-950/30 border border-red-800/60 rounded-lg">
+                <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
                   {error}
                 </div>
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-brand-muted">
+                <Label htmlFor="email" className="text-brand-grafite font-medium text-xs">
                   E-mail corporativo
                 </Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-brand-muted" />
+                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-brand-grafite-muted" />
                   <Input
                     id="email"
                     type="email"
                     placeholder="seu.email@somainteligencia.com.br"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-9 bg-brand-bg border-brand-line text-brand-ivory placeholder:text-brand-muted/60"
+                    className="pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
                     required
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-brand-muted">
+                <Label htmlFor="password" className="text-brand-grafite font-medium text-xs">
                   Senha de acesso
                 </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-brand-muted" />
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-brand-grafite-muted" />
                   <Input
                     id="password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-9 bg-brand-bg border-brand-line text-brand-ivory placeholder:text-brand-muted/60"
+                    className="pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
                     required
                   />
                 </div>
@@ -109,7 +109,7 @@ export function LoginScreen() {
 
               <Button
                 type="submit"
-                className="w-full bg-brand-orange hover:bg-brand-orange-hover text-white font-medium transition-all"
+                className="w-full bg-brand-terracota hover:bg-brand-terracota-hover text-white font-medium transition-all shadow-xs"
                 disabled={loading}
               >
                 {loading ? (
@@ -124,17 +124,18 @@ export function LoginScreen() {
             </form>
 
             <div className="mt-6 pt-4 border-t border-brand-line">
-              <div className="rounded-lg bg-brand-bg/60 p-3 border border-brand-line text-xs text-brand-muted">
-                <div className="flex items-center gap-1.5 font-semibold text-brand-ivory mb-1">
-                  <ShieldCheck className="w-4 h-4 text-brand-orange" /> Acesso Administrador Inicial
+              <div className="rounded-lg bg-brand-papel p-3 border border-brand-line text-xs text-brand-grafite-muted">
+                <div className="flex items-center gap-1.5 font-semibold text-brand-grafite mb-1">
+                  <ShieldCheck className="w-4 h-4 text-brand-terracota" /> Acesso Administrador
+                  Inicial
                 </div>
                 <p className="mb-2">Usuário padrão configurado na plataforma Skip Cloud:</p>
-                <div className="flex items-center justify-between bg-brand-raised px-2.5 py-1.5 rounded border border-brand-line text-brand-ivory font-mono text-[11px]">
+                <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-brand-line text-brand-grafite font-mono text-[11px]">
                   <span>ricardos.martins@hotmail.com</span>
                   <button
                     type="button"
                     onClick={fillDemoAdmin}
-                    className="text-brand-orange hover:underline font-sans font-medium"
+                    className="text-brand-terracota hover:underline font-sans font-medium"
                   >
                     Usar dados
                   </button>
@@ -145,7 +146,7 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={fillDemoPartner}
-                    className="text-brand-orange hover:underline font-medium"
+                    className="text-brand-terracota hover:underline font-medium"
                   >
                     Entrar como Parceiro (Habita Eng.)
                   </button>
@@ -155,7 +156,7 @@ export function LoginScreen() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-brand-muted/70 mt-6">
+        <p className="text-center text-xs text-brand-grafite-muted/80 mt-6">
           &copy; {new Date().getFullYear()} SOMA Inteligência Imobiliária. Todos os direitos
           reservados.
         </p>

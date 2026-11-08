@@ -1,9 +1,12 @@
 /* ============================================================
    Terreno Conectado (by SOMA Inteligência Imobiliária)
-   Tema escuro da marca: fundo quase preto (#1a1a18 aprox),
-   texto branco quente/cinza claro, laranja terracota (#d2571e)
-   como cor de destaque. Somente comentarios de bloco, nunca
-   barras duplas (lightningcss falha com elas).
+   Tema claro oficial da marca:
+   - Papel: #F2EFE8 (fundo creme/off-white de todas as telas)
+   - Grafite: #1C1C1C (texto/elementos escuros)
+   - Terracota: #B4552D (destaque: botões primários, links, badges)
+
+   Somente comentarios de bloco (/* *\/), nunca barras duplas
+   (lightningcss falha com elas).
    ============================================================ */
 
 @tailwind base;
@@ -12,59 +15,77 @@
 
 @layer base {
   :root {
-    /* --- Paleta da marca --- */
-    --brand-bg: #1a1a18;
-    --brand-bg-raised: #222220;
-    --brand-bg-inset: #131311;
-    --brand-ivory: #f5f3ee;
-    --brand-muted: #a6a29a;
-    --brand-orange: #d2571e;
-    --brand-orange-hover: #e06428;
-    --brand-line: rgba(245, 243, 238, 0.12);
+    /* --- Paleta oficial da marca --- */
+    --brand-papel: #f2efe8;
+    --brand-papel-light: #faf8f5;
+    --brand-papel-dark: #e5e1d8;
+    --brand-grafite: #1c1c1c;
+    --brand-grafite-muted: #6e685c;
+    --brand-terracota: #b4552d;
+    --brand-terracota-hover: #a14a24;
+    --brand-terracota-active: #873b1b;
+    --brand-line: rgba(28, 28, 28, 0.12);
+    --brand-line-strong: rgba(28, 28, 28, 0.2);
 
-    /* --- Variáveis shadcn/Tailwind (tema escuro único) --- */
-    --background: 60 5% 9%; /* #1a1a18 */
-    --foreground: 45 20% 95%; /* #f5f3ee */
+    /* Aliases de compatibilidade */
+    --brand-bg: #f2efe8;
+    --brand-bg-raised: #faf8f5;
+    --brand-bg-inset: #ebe7df;
+    --brand-ivory: #1c1c1c;
+    --brand-muted: #6e685c;
+    --brand-orange: #b4552d;
+    --brand-orange-hover: #a14a24;
 
-    --card: 60 5% 12%; /* #222220 */
-    --card-foreground: 45 20% 95%;
-    --popover: 60 5% 11%;
-    --popover-foreground: 45 20% 95%;
+    /* --- Variáveis shadcn/Tailwind (tema claro Papel/Grafite/Terracota) --- */
+    /* HSL: Papel #F2EFE8 -> 42 22% 93% */
+    --background: 42 22% 93%;
+    /* HSL: Grafite #1C1C1C -> 0 0% 11% */
+    --foreground: 0 0% 11%;
 
-    --primary: 22 74% 47%; /* #d2571e */
+    /* Cards e popovers: ligeiramente mais claros que o fundo (#FAF8F5) */
+    --card: 36 33% 97%;
+    --card-foreground: 0 0% 11%;
+    --popover: 36 33% 97%;
+    --popover-foreground: 0 0% 11%;
+
+    /* Primária: Terracota #B4552D -> 18 60% 44% */
+    --primary: 18 60% 44%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 60 4% 18%; /* #2e2e2b */
-    --secondary-foreground: 45 15% 88%;
-    --muted: 60 4% 18%;
-    --muted-foreground: 40 8% 66%;
+    /* Secundário e Muted: tons de papel mais escuro / grafite suave */
+    --secondary: 40 18% 88%;
+    --secondary-foreground: 0 0% 15%;
+    --muted: 40 18% 88%;
+    --muted-foreground: 38 12% 42%;
 
-    --accent: 60 4% 20%;
-    --accent-foreground: 45 20% 95%;
+    /* Accent: hover suave em terracota clara ou papel escurecido */
+    --accent: 18 45% 94%;
+    --accent-foreground: 18 60% 35%;
 
-    --destructive: 0 68% 48%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 45 10% 22%;
-    --input: 45 10% 26%;
-    --ring: 22 74% 47%;
+    --border: 40 14% 82%;
+    --input: 40 14% 82%;
+    --ring: 18 60% 44%;
 
     --radius: 0.75rem;
 
-    --sidebar-background: 60 5% 7%;
-    --sidebar-foreground: 45 15% 90%;
-    --sidebar-primary: 22 74% 47%;
+    /* Sidebar corporativa em tom Papel levemente contrastado */
+    --sidebar-background: 40 18% 90%;
+    --sidebar-foreground: 0 0% 11%;
+    --sidebar-primary: 18 60% 44%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 60 4% 16%;
-    --sidebar-accent-foreground: 45 20% 95%;
-    --sidebar-border: 45 8% 16%;
-    --sidebar-ring: 22 74% 47%;
+    --sidebar-accent: 40 16% 85%;
+    --sidebar-accent-foreground: 0 0% 11%;
+    --sidebar-border: 40 14% 80%;
+    --sidebar-ring: 18 60% 44%;
 
-    --chart-1: 22 74% 47%;
-    --chart-2: 40 30% 60%;
-    --chart-3: 45 15% 75%;
-    --chart-4: 20 40% 35%;
-    --chart-5: 30 60% 55%;
+    --chart-1: 18 60% 44%;
+    --chart-2: 38 40% 45%;
+    --chart-3: 140 40% 38%;
+    --chart-4: 200 40% 40%;
+    --chart-5: 280 35% 45%;
   }
 
   * {
@@ -73,7 +94,7 @@
 
   html,
   body {
-    background-color: var(--brand-bg);
+    background-color: #f2efe8;
   }
 
   body {
@@ -81,65 +102,90 @@
     font-family: 'Inter var', 'Inter', 'Segoe UI', system-ui, sans-serif;
   }
 
-  /* Scrollbars discretas no tema escuro */
+  /* Scrollbars discretas em tom grafite suave */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(245, 243, 238, 0.18) transparent;
+    scrollbar-color: rgba(28, 28, 28, 0.22) transparent;
   }
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(245, 243, 238, 0.18);
+    background-color: rgba(28, 28, 28, 0.22);
     border-radius: 8px;
   }
   *::-webkit-scrollbar-track {
     background: transparent;
   }
 
-  /* Foco da marca em laranja */
+  /* Foco da marca em terracota */
   :focus-visible {
-    outline: 2px solid rgba(210, 87, 30, 0.7);
+    outline: 2px solid rgba(180, 85, 45, 0.7);
     outline-offset: 2px;
   }
 }
 
 @layer utilities {
-  /* Tons utilitários da marca usados nos componentes novos */
-  .bg-brand-bg {
-    background-color: var(--brand-bg);
+  .bg-brand-papel {
+    background-color: #f2efe8;
   }
-  .bg-brand-raised {
-    background-color: var(--brand-bg-raised);
+  .bg-brand-papel-light {
+    background-color: #faf8f5;
   }
-  .bg-brand-inset {
-    background-color: var(--brand-bg-inset);
+  .bg-brand-papel-dark {
+    background-color: #e5e1d8;
   }
-  .text-brand-ivory {
-    color: var(--brand-ivory);
+  .text-brand-grafite {
+    color: #1c1c1c;
   }
-  .text-brand-muted {
-    color: var(--brand-muted);
+  .text-brand-grafite-muted {
+    color: #6e685c;
   }
-  .text-brand-orange {
-    color: var(--brand-orange);
+  .text-brand-terracota {
+    color: #b4552d;
   }
-  .bg-brand-orange {
-    background-color: var(--brand-orange);
+  .bg-brand-terracota {
+    background-color: #b4552d;
   }
   .border-brand-line {
-    border-color: var(--brand-line);
+    border-color: rgba(28, 28, 28, 0.12);
+  }
+  .border-brand-line-strong {
+    border-color: rgba(28, 28, 28, 0.2);
+  }
+
+  /* Aliases legados */
+  .bg-brand-bg {
+    background-color: #f2efe8;
+  }
+  .bg-brand-raised {
+    background-color: #faf8f5;
+  }
+  .bg-brand-inset {
+    background-color: #ebe7df;
+  }
+  .text-brand-ivory {
+    color: #1c1c1c;
+  }
+  .text-brand-muted {
+    color: #6e685c;
+  }
+  .text-brand-orange {
+    color: #b4552d;
+  }
+  .bg-brand-orange {
+    background-color: #b4552d;
   }
 }
 
-/* Página de login: hero escuro da marca, com grade sutil e brilho laranja */
+/* Página de login: hero claro Papel da marca, com grade sutil e brilho terracota */
 .login-hero {
-  background-color: #131311;
+  background-color: #f2efe8;
   background-image:
-    radial-gradient(ellipse 60% 50% at 70% 20%, rgba(210, 87, 30, 0.12), transparent 70%),
-    linear-gradient(180deg, rgba(245, 243, 238, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 243, 238, 0.03) 1px, transparent 1px);
+    radial-gradient(ellipse 60% 50% at 70% 20%, rgba(180, 85, 45, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(28, 28, 28, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 28, 28, 0.04) 1px, transparent 1px);
   background-size:
     100% 100%,
     48px 48px,
@@ -151,10 +197,10 @@
   text-transform: uppercase;
   letter-spacing: 0.35em;
   font-weight: 600;
-  color: var(--brand-ivory);
+  color: #1c1c1c;
 }
 
-/* Sombra suave sobre cartões no tema escuro */
+/* Sombra suave sobre cartões no tema claro */
 .card-shadow {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 20px rgba(28, 28, 28, 0.08);
 }

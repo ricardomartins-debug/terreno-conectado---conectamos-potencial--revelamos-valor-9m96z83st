@@ -65,7 +65,7 @@ export function AgendaHeader({
               key={id}
               onClick={() => onViewChange(id)}
               className={`px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1 transition-colors ${
-                view === id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                view === id ? 'bg-brand-terracota text-white' : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -87,7 +87,7 @@ export function AgendaHeader({
         <Button
           size="sm"
           onClick={onNew}
-          className="text-xs h-8 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+          className="text-xs h-8 gap-1.5 bg-brand-terracota hover:bg-brand-terracota-hover text-white shadow-2xs"
         >
           + Novo compromisso
         </Button>

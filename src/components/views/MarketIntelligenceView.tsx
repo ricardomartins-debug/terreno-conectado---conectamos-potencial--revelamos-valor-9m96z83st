@@ -368,7 +368,7 @@ export function MarketIntelligenceView({
                   setSelectedDevForEdit(null)
                   setDevModalOpen(true)
                 }}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 text-xs"
+                className="bg-brand-terracota hover:bg-brand-terracota-hover text-white gap-1.5 text-xs shadow-2xs"
               >
                 <Plus className="w-4 h-4" />
                 Novo Empreendimento
@@ -385,7 +385,7 @@ export function MarketIntelligenceView({
           onClick={() => setActiveTab('developments')}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
             activeTab === 'developments'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-brand-terracota text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
@@ -398,7 +398,7 @@ export function MarketIntelligenceView({
           onClick={() => setActiveTab('analysis')}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
             activeTab === 'analysis'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-brand-terracota text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >

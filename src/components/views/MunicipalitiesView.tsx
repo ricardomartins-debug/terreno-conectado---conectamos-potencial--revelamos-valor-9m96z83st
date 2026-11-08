@@ -113,7 +113,7 @@ export function MunicipalitiesView() {
         {isAdmin && (
           <Button
             onClick={() => setImportOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+            className="bg-brand-terracota hover:bg-brand-terracota-hover text-white gap-2 shadow-2xs"
           >
             <Upload className="w-4 h-4" />
             Importar Planilha

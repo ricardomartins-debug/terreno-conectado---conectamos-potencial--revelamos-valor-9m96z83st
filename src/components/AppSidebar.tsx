@@ -194,13 +194,13 @@ export function AppSidebar({
           <Button
             size="sm"
             onClick={onOpenNewLandModal}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-2.5 gap-1"
+            className="bg-brand-orange hover:bg-brand-orange-hover text-white text-xs h-8 px-2.5 gap-1"
           >
             <PlusCircle className="w-3.5 h-3.5" /> Novo Terreno
           </Button>
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"
+           className="p-1.5 rounded-md text-brand-muted hover:bg-brand-raised"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -210,7 +210,7 @@ export function AppSidebar({
       {/* Backdrop for mobile */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 z-40 lg:hidden backdrop-blur-xs"
+          className="fixed inset-0 bg-black/40 z-40 lg:hidden backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -246,7 +246,7 @@ export function AppSidebar({
                 onOpenNewLandModal()
                 setMobileOpen(false)
               }}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-xs font-medium py-2 h-10 gap-2 justify-center transition-all"
+              className="w-full bg-brand-orange hover:bg-brand-orange-hover text-white shadow-xs font-medium py-2 h-10 gap-2 justify-center transition-all"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Novo Terreno</span>
@@ -265,13 +265,13 @@ export function AppSidebar({
                 onClick={() => handleSelect(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-blue-50 text-blue-700 shadow-2xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-brand-orange/10 text-brand-orange shadow-2xs font-semibold'
+                    : 'text-brand-muted hover:text-brand-ivory hover:bg-brand-raised'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`}
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-brand-orange' : 'text-brand-muted/70'}`}
                   />
                   <span className="truncate">{item.label}</span>
                 </div>
@@ -280,8 +280,8 @@ export function AppSidebar({
                     variant={item.badgeVariant || (isActive ? 'default' : 'secondary')}
                     className={`text-[11px] px-1.5 py-0 h-5 font-semibold ${
                       isActive
-                        ? 'bg-blue-600 text-white hover:bg-blue-600'
-                        : 'bg-slate-100 text-slate-600'
+                        ? 'bg-brand-orange text-white hover:bg-brand-orange'
+                        : 'bg-brand-raised text-brand-muted'
                     }`}
                   >
                     {item.badge}
@@ -293,30 +293,30 @@ export function AppSidebar({
         </nav>
 
         {/* User profile & Logout */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-          <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white border border-slate-200/80 shadow-2xs">
+        <div className="p-3 border-t border-brand-line bg-brand-inset/60">
+          <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-brand-raised border border-brand-line shadow-2xs">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-full bg-brand-orange/15 text-brand-orange flex items-center justify-center font-bold text-xs shrink-0">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-800 truncate leading-tight">
+                <p className="text-xs font-semibold text-brand-ivory truncate leading-tight">
                   {user?.name || 'Ricardo Martins'}
                 </p>
-                <div className="flex items-center gap-1 text-[10px] text-slate-500">
-                  <UserCheck className="w-2.5 h-2.5 text-blue-500" />
+                <div className="flex items-center gap-1 text-[10px] text-brand-muted">
+                  <UserCheck className="w-2.5 h-2.5 text-brand-orange" />
                   <span className="truncate">
                     {isMaster ? 'Acesso mãe' : roleLabels[role] || 'Administrador'}
                   </span>
                 </div>
               </div>
             </div>
-            {isMaster && <ShieldCheck className="w-4 h-4 text-violet-500 shrink-0" />}
+            {isMaster && <ShieldCheck className="w-4 h-4 text-brand-orange shrink-0" />}
           </div>
           <button
             onClick={logout}
             title="Sair do sistema"
-            className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+            className="p-1.5 rounded-md text-brand-muted hover:text-red-600 hover:bg-red-500/10 transition-colors"
           >
             <LogOut className="w-4 h-4" />
           </button>

@@ -140,7 +140,7 @@ export function NewEventDialog({
               placeholder={
                 landContext ? 'Ex: Visita técnica ao terreno' : 'Ex: Reunião de alinhamento'
               }
-              className="h-8 text-xs bg-white border-slate-200"
+              className="h-8 text-xs bg-brand-raised border-brand-line"
               required
             />
           </div>

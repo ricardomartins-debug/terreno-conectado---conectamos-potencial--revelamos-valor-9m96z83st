@@ -152,7 +152,7 @@ export function TableView({ lands, stages, onSelectLand, onOpenNewLand }: TableV
     link.setAttribute('href', url)
     link.setAttribute(
       'download',
-      `SomaImoveis_Terrenos_${new Date().toISOString().slice(0, 10)}.csv`,
+      `TerrenoConectado_Terrenos_${new Date().toISOString().slice(0, 10)}.csv`,
     )
     document.body.appendChild(link)
     link.click()

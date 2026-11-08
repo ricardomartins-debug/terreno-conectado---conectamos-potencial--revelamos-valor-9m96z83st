@@ -1126,14 +1126,14 @@ export function MapView({
       {/* ---- Barra superior flutuante ---- */}
       <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-start gap-2 sm:gap-3 pointer-events-none">
         {/* Esquerda: logo + badge Satélite HD */}
-        <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-[#0b1220]/95 backdrop-blur border border-emerald-500/50 shadow-lg shadow-black/40 shrink-0">
-          <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/60 flex items-center justify-center">
-            <Satellite className="w-3.5 h-3.5 text-emerald-400" />
+        <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-brand-inset/95 backdrop-blur border border-brand-orange/50 shadow-lg shadow-black/40 shrink-0">
+          <div className="w-6 h-6 rounded-full bg-brand-orange/15 border border-brand-orange/60 flex items-center justify-center">
+            <Satellite className="w-3.5 h-3.5 text-brand-orange" />
           </div>
-          <span className="text-xs sm:text-sm font-extrabold tracking-wide text-emerald-400 whitespace-nowrap">
-            SOMA IMÓVEIS
+          <span className="text-xs sm:text-sm font-extrabold tracking-[0.2em] text-brand-ivory uppercase whitespace-nowrap">
+            Terreno Conectado
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-semibold whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded-full bg-brand-orange/15 border border-brand-orange/40 text-brand-orange text-[10px] font-semibold whitespace-nowrap">
             Satélite HD
           </span>
         </div>

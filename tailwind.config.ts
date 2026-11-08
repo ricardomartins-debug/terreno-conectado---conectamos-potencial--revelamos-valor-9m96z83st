@@ -27,12 +27,12 @@ const neutrals: Record<string, string> = {
   200: '#222220',
   300: '#2e2e2b',
   400: '#3a3a36',
-  500: '#57544d',
-  600: '#6e6a61',
-  700: '#8a857b',
-  800: '#b3aea4',
-  900: '#d5d1c8',
-  950: '#f0ede6',
+  500: '#6b675e',
+  600: '#8a857b',
+  700: '#a6a29a',
+  800: '#c6c2b8',
+  900: '#e2dfd6',
+  950: '#f5f3ee',
 }
 
 const warmAction = (base: string, hover: string, hi: string): Record<string, string> => ({
@@ -45,8 +45,8 @@ const warmAction = (base: string, hover: string, hi: string): Record<string, str
   600: base,
   700: hover,
   800: hi,
-  900: '#f7b48c',
-  950: '#fcd6bd',
+  900: '#e8895a',
+  950: '#f2a87e',
 })
 
 const brandOrange = warmAction('#d2571e', '#e06428', '#ef824d')

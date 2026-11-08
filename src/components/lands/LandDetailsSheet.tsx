@@ -573,8 +573,8 @@ export function LandDetailsSheet({
                             </div>
                           ) : (
                             <p className="text-[11px] text-slate-400 italic pt-0.5">
-                              Dados documentais e de contato direto sob gestão exclusiva da Soma
-                              Imóveis.
+                              Dados documentais e de contato direto sob gestão exclusiva da
+                              SOMA Inteligência Imobiliária.
                             </p>
                           )}
                           {owner.preferences && !isPartner && (

@@ -867,6 +867,85 @@ export function MapView({
         const fmtBrl = (v: number) => formatCurrency(v)
         const fmtSqm = (v: number) =>
           v > 0 ? `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} R$/m²` : '—'
+
+        // Metragens das unidades da versão vigente
+        const fmtAreaNumber = (n: number) =>
+          `${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`
+
+        const latestUnits = priceSummary?.latestTable?.units_data || []
+        const validUnitsWithArea = latestUnits.filter((u) => {
+          const area =
+            typeof u.private_area === 'number' ? u.private_area : parseFloat(String(u.private_area))
+          return !isNaN(area) && area > 0
+        })
+
+        // Agrupamento por metragem distinta (chave arredondada em 2 casas decimais)
+        const areaGroups = new Map<
+          number,
+          { area: number; count: number; typologies: Map<string, number> }
+        >()
+        for (const u of validUnitsWithArea) {
+          const rawArea =
+            typeof u.private_area === 'number' ? u.private_area : parseFloat(String(u.private_area))
+          const roundedArea = Math.round(rawArea * 100) / 100
+          const entry = areaGroups.get(roundedArea) || {
+            area: roundedArea,
+            count: 0,
+            typologies: new Map<string, number>(),
+          }
+          entry.count += 1
+          const typo = u.typology?.trim()
+          if (typo) {
+            entry.typologies.set(typo, (entry.typologies.get(typo) || 0) + 1)
+          }
+          areaGroups.set(roundedArea, entry)
+        }
+
+        const distinctAreas = Array.from(areaGroups.values()).sort((a, b) => a.area - b.area)
+
+        let areasHtml = ''
+        if (distinctAreas.length === 1) {
+          // Apenas uma metragem para todo o empreendimento
+          const single = distinctAreas[0]
+          const dominantTypo = Array.from(single.typologies.entries()).sort(
+            (a, b) => b[1] - a[1],
+          )[0]
+          const typoSuffix = dominantTypo
+            ? ` <span style="color:#8c8c8c; font-weight:normal;">(${escapeHtml(dominantTypo[0])})</span>`
+            : ''
+          areasHtml = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
+              <span>Metragem:</span>
+              <strong style="color:#1C1C1C;">${escapeHtml(fmtAreaNumber(single.area))}${typoSuffix}</strong>
+            </div>
+          `
+        } else if (distinctAreas.length > 1) {
+          // Múltiplas metragens distintas: listar todas com destaque pt-BR
+          const itemsList = distinctAreas
+            .map((item) => {
+              const dominantTypo = Array.from(item.typologies.entries()).sort(
+                (a, b) => b[1] - a[1],
+              )[0]
+              const typoLabel = dominantTypo
+                ? ` <span style="color:#8c8c8c; font-weight:400; font-size:10px;">(${escapeHtml(dominantTypo[0])})</span>`
+                : ''
+              return `<span style="white-space:nowrap; font-weight:600; color:#1C1C1C;">${escapeHtml(fmtAreaNumber(item.area))}${typoLabel}</span>`
+            })
+            .join(' <span style="color:#8c8c8c; font-weight:bold;">·</span> ')
+
+          areasHtml = `
+            <div style="display:flex; flex-direction:column; gap:2px; font-size:11px; color:#595959;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                <span>Metragens:</span>
+                <span style="font-size:10px; color:#8c8c8c;">(${distinctAreas.length} opções)</span>
+              </div>
+              <div style="line-height:1.45; word-break:break-word; color:#1C1C1C; background:rgba(28,28,28,0.03); border:1px solid rgba(28,28,28,0.06); border-radius:4px; padding:3px 6px;">
+                ${itemsList}
+              </div>
+            </div>
+          `
+        }
+
         const rangeHtml = hasPrice
           ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>Faixa de tabela:</span>
@@ -880,8 +959,11 @@ export function MapView({
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>R$/m² médio:</span>
               <strong style="color:#B4552D;">${escapeHtml(fmtSqm(priceSummary!.tableAvgSqm))}</strong>
-            </div>`
-          : `<div style="font-size:11px; color:#8c8c8c; font-style:italic;">sem tabela</div>`
+            </div>
+            ${areasHtml}`
+          : areasHtml
+            ? `${areasHtml}<div style="font-size:11px; color:#8c8c8c; font-style:italic;">sem tabela de preços</div>`
+            : `<div style="font-size:11px; color:#8c8c8c; font-style:italic;">sem tabela</div>`
 
         const popupHtml = `
           <div style="padding:12px 14px; min-width:230px; font-family:sans-serif; background:#FFFFFF; color:#1C1C1C; border-radius:12px; border:1px solid rgba(28,28,28,0.12); box-shadow:0 8px 24px rgba(28,28,28,0.12);">

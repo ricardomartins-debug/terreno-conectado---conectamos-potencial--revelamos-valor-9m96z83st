@@ -98,6 +98,49 @@ export const usersAdminService = {
   importPartners: (items: PartnerImportItem[]) =>
     post<PartnerImportResult>('/backend/v1/users-admin/import-partners', { items }),
 
+  batchImportPartners: (params: {
+    items: Array<{
+      name: string
+      contact_name?: string
+      phone?: string
+      whatsapp?: string
+      email?: string
+      notes?: string
+      products?: string[]
+      operating_regions?: string[]
+      partner_type?: string
+      is_active?: boolean
+      has_login?: boolean
+      default_permission?: string
+    }>
+    updates?: Array<{
+      id: string
+      name?: string
+      contact_name?: string
+      phone?: string
+      whatsapp?: string
+      email?: string
+      notes?: string
+      products?: string[]
+      operating_regions?: string[]
+    }>
+  }) =>
+    post<{
+      success: boolean
+      total: number
+      created: number
+      updated: number
+      skipped: number
+      errors: number
+      details: Array<{
+        name: string
+        email: string
+        status: 'created' | 'updated' | 'skipped' | 'error'
+        message?: string
+        partnerId?: string
+      }>
+    }>('/backend/v1/partners/batch-import', params),
+
   async getExistingEmails(): Promise<Set<string>> {
     try {
       const users = await pb.collection('users').getFullList<{ email: string }>({

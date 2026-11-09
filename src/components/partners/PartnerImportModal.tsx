@@ -15,6 +15,9 @@ import {
   FileText,
   AlertCircle,
   Layers,
+  Globe,
+  MapPin,
+  Package,
 } from 'lucide-react'
 import {
   Dialog,
@@ -40,13 +43,18 @@ import { parseSpreadsheetFile } from '@/services/salesTableImportService'
 import {
   type PartnerColumnMapping,
   type PartnerFilePreview,
-  type PartnerParsedRow,
+  type PartnerCompanyGroup,
   detectPartnerHeaderRow,
   guessPartnerColumnMapping,
   buildPartnerPreview,
-  isEmailValid,
+  normalizeProductValue,
+  normalizeOperatingRegions,
+  normalizePhone,
+  buildPartnerNotes,
 } from '@/services/partnerImportParser'
 import { usersAdminService, type PartnerImportResult } from '@/services/usersService'
+import { partnersService } from '@/services/crmService'
+import type { PartnerRecord } from '@/types/crm'
 
 interface PartnerImportModalProps {
   isOpen: boolean
@@ -63,23 +71,42 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
   const [rawGrid, setRawGrid] = useState<string[][]>([])
   const [headerRowIdx, setHeaderRowIdx] = useState(0)
   const [mapping, setMapping] = useState<PartnerColumnMapping>({
-    name: -1,
-    email: -1,
-    phone: -1,
     company: -1,
+    representative: -1,
+    phone: -1,
+    email: -1,
+    site: -1,
+    regions: -1,
+    segment: -1,
+    product: -1,
+    product2: -1,
+    product3: -1,
     creci: -1,
   })
-  const [existingDbEmails, setExistingDbEmails] = useState<Set<string>>(new Set())
-  const [editableRows, setEditableRows] = useState<PartnerParsedRow[]>([])
-  const [importing, setImporting] = useState(false)
-  const [importSummary, setImportSummary] = useState<PartnerImportResult | null>(null)
 
-  // Carregar e-mails já existentes no banco quando abrir o modal
+  const [existingDbPartners, setExistingDbPartners] = useState<PartnerRecord[]>([])
+  const [editableCompanies, setEditableCompanies] = useState<PartnerCompanyGroup[]>([])
+  const [importing, setImporting] = useState(false)
+  const [importSummary, setImportSummary] = useState<{
+    total: number
+    created: number
+    updated: number
+    skipped: number
+    errors: number
+    details: Array<{
+      name: string
+      email: string
+      status: 'created' | 'updated' | 'skipped' | 'error'
+      message?: string
+    }>
+  } | null>(null)
+
+  // Carregar parceiros já existentes no banco quando abrir o modal
   useEffect(() => {
     if (isOpen) {
-      usersAdminService
-        .getExistingEmails()
-        .then(setExistingDbEmails)
+      partnersService
+        .list()
+        .then(setExistingDbPartners)
         .catch(() => {})
       setImportSummary(null)
     }
@@ -89,8 +116,20 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
     setFile(null)
     setRawGrid([])
     setHeaderRowIdx(0)
-    setMapping({ name: -1, email: -1, phone: -1, company: -1, creci: -1 })
-    setEditableRows([])
+    setMapping({
+      company: -1,
+      representative: -1,
+      phone: -1,
+      email: -1,
+      site: -1,
+      regions: -1,
+      segment: -1,
+      product: -1,
+      product2: -1,
+      product3: -1,
+      creci: -1,
+    })
+    setEditableCompanies([])
     setImportSummary(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -129,12 +168,12 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
       const guessed = guessPartnerColumnMapping(headerLine)
       setMapping(guessed)
 
-      const preview = buildPartnerPreview(parsed.rows, detectedHeader, guessed, existingDbEmails)
-      setEditableRows(preview.dataRows)
+      const preview = buildPartnerPreview(parsed.rows, detectedHeader, guessed, existingDbPartners)
+      setEditableCompanies(preview.companies)
 
       toast({
         title: 'Planilha processada',
-        description: `Cabeçalho detectado na linha ${detectedHeader + 1}. Mapeamento de colunas sugerido automaticamente.`,
+        description: `Cabeçalho na linha ${detectedHeader + 1}. ${preview.companies.length} empresas identificadas agrupando ${preview.totalFileRows} linhas.`,
       })
     } catch (err) {
       toast({
@@ -151,118 +190,165 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
   // Recalcular quando mapeamento ou headerRowIdx mudar
   const previewData: PartnerFilePreview | null = useMemo(() => {
     if (rawGrid.length === 0) return null
-    return buildPartnerPreview(rawGrid, headerRowIdx, mapping, existingDbEmails)
-  }, [rawGrid, headerRowIdx, mapping, existingDbEmails])
+    return buildPartnerPreview(rawGrid, headerRowIdx, mapping, existingDbPartners)
+  }, [rawGrid, headerRowIdx, mapping, existingDbPartners])
 
-  // Manter editableRows em sincronia com previewData se não tiverem sido editadas manualmente
+  // Manter editableCompanies sincronizado ao recalcular mapeamento
   useEffect(() => {
     if (previewData) {
-      setEditableRows(previewData.dataRows)
+      setEditableCompanies(previewData.companies)
     }
   }, [previewData])
 
-  const handleUpdateRowCell = (rowIndex: number, field: keyof PartnerParsedRow, value: string) => {
-    setEditableRows((prev) => {
+  const handleUpdateCompanyCell = (
+    index: number,
+    field: keyof PartnerCompanyGroup,
+    value: string,
+  ) => {
+    setEditableCompanies((prev) => {
       const copy = [...prev]
-      const target = { ...copy[rowIndex], [field]: value }
-      if (field === 'email') {
-        target.isEmailValid = isEmailValid(value)
-        target.isAlreadyInDb = existingDbEmails.has(value.trim().toLowerCase())
+      const target = { ...copy[index] }
+
+      if (field === 'company') {
+        target.company = value
+        if (!value.trim()) {
+          target.action = 'discard'
+          target.discardReason = 'Nome da empresa vazio'
+        } else if (target.existingPartnerId) {
+          target.action = 'update'
+          target.discardReason = undefined
+        } else {
+          target.action = 'create'
+          target.discardReason = undefined
+        }
+      } else if (field === 'phone') {
+        const digits = normalizePhone(value)
+        target.phone = digits
+        target.whatsapp = digits
+      } else if (field === 'email') {
+        target.email = value.trim().toLowerCase()
+      } else if (field === 'contact_name') {
+        target.contact_name = value
+      } else if (field === 'site') {
+        target.site = value
+        target.notes = buildPartnerNotes(value, target.otherRepresentatives, target.notes)
+      } else if (field === 'notes') {
+        target.notes = value
       }
-      copy[rowIndex] = target
+
+      copy[index] = target
       return copy
     })
   }
 
-  // Totais atualizados considerando as edições do usuário
+  // Estatísticas calculadas
   const stats = useMemo(() => {
-    let valid = 0
-    let pending = 0
-    let alreadyInDb = 0
-    let duplicates = 0
+    let toCreate = 0
+    let toUpdate = 0
+    let toDiscard = 0
 
-    const seenEmails = new Set<string>()
-
-    editableRows.forEach((r) => {
-      const email = r.email.trim().toLowerCase()
-      const emailValid = isEmailValid(email)
-      const hasName = Boolean(r.name.trim())
-
-      if (!emailValid || !hasName) {
-        pending++
-      } else if (seenEmails.has(email)) {
-        duplicates++
-      } else if (r.isAlreadyInDb || existingDbEmails.has(email)) {
-        alreadyInDb++
-        seenEmails.add(email)
-      } else {
-        valid++
-        seenEmails.add(email)
-      }
+    editableCompanies.forEach((c) => {
+      if (c.action === 'create') toCreate++
+      else if (c.action === 'update') toUpdate++
+      else toDiscard++
     })
 
     return {
-      total: editableRows.length,
-      valid,
-      pending,
-      alreadyInDb,
-      duplicates,
-      discardedEmpty: previewData?.discardedEmpty || 0,
-      discardedDuplicates: (previewData?.discardedDuplicates || 0) + duplicates,
+      totalCompanies: editableCompanies.length,
+      toCreate,
+      toUpdate,
+      toDiscard,
+      discardedEmptyRows: previewData?.discardedEmptyRows || 0,
     }
-  }, [editableRows, existingDbEmails, previewData])
+  }, [editableCompanies, previewData])
 
   const handleConfirmImport = async () => {
-    // Filtrar apenas linhas com nome e e-mail válido que NÃO existam no banco
-    const readyToImport: PartnerParsedRow[] = []
-    const seen = new Set<string>()
+    const validToProcess = editableCompanies.filter(
+      (c) => c.action === 'create' || c.action === 'update',
+    )
 
-    editableRows.forEach((r) => {
-      const email = r.email.trim().toLowerCase()
-      if (!isEmailValid(email) || !r.name.trim()) return
-      if (seen.has(email)) return
-      seen.add(email)
-      if (existingDbEmails.has(email) || r.isAlreadyInDb) return
-      readyToImport.push(r)
-    })
-
-    if (readyToImport.length === 0) {
+    if (validToProcess.length === 0) {
       toast({
         variant: 'destructive',
-        title: 'Nenhum parceiro novo para importar',
-        description:
-          'Todos os parceiros válidos já estão cadastrados ou as linhas possuem dados pendentes.',
+        title: 'Nenhuma empresa para importar',
+        description: 'Todas as empresas da planilha estão marcadas para descarte.',
       })
       return
     }
 
     setImporting(true)
     try {
-      const payload = readyToImport.map((r) => ({
-        name: r.name.trim(),
-        email: r.email.trim().toLowerCase(),
-        phone: r.phone.trim(),
-        company: r.company.trim(),
-        creci: r.creci.trim(),
-        partner_type: r.creci
-          ? 'Corretor Parceiro'
-          : r.company
-            ? 'Imobiliária Parceira'
-            : 'Corretor Parceiro',
-      }))
+      const itemsToCreate = validToProcess
+        .filter((c) => c.action === 'create')
+        .map((c) => ({
+          name: c.company.trim(),
+          contact_name: c.contact_name.trim(),
+          phone: c.phone,
+          whatsapp: c.whatsapp,
+          email: c.email,
+          notes: c.notes,
+          products: c.products,
+          operating_regions: c.operating_regions,
+          partner_type: 'Construtor / Construtora',
+          is_active: true,
+          has_login: false,
+          default_permission: 'view',
+        }))
 
-      const res = await usersAdminService.importPartners(payload)
-      setImportSummary(res)
+      const itemsToUpdate = validToProcess
+        .filter((c) => c.action === 'update' && c.existingPartnerId)
+        .map((c) => ({
+          id: c.existingPartnerId!,
+          name: c.company.trim(),
+          contact_name: c.contact_name.trim(),
+          phone: c.phone,
+          whatsapp: c.whatsapp,
+          email: c.email,
+          notes: c.notes,
+          products: c.products,
+          operating_regions: c.operating_regions,
+        }))
+
+      const res = await usersAdminService.batchImportPartners({
+        items: itemsToCreate,
+        updates: itemsToUpdate,
+      })
+
+      setImportSummary({
+        total: res.total,
+        created: res.created,
+        updated: res.updated,
+        skipped: res.skipped,
+        errors: res.errors,
+        details: res.details,
+      })
+
       toast({
         title: 'Importação concluída',
-        description: `${res.created} cadastrados, ${res.skipped + stats.alreadyInDb} pulados, ${res.errors} erros.`,
+        description: `${res.created} cadastrados, ${res.updated} atualizados, ${res.skipped + stats.toDiscard} descartados/pulados.`,
       })
-      onSuccess(res)
+
+      // Notificar callback externo
+      onSuccess({
+        success: true,
+        total: res.total,
+        created: res.created,
+        skipped: res.skipped + res.updated,
+        errors: res.errors,
+        details: res.details.map((d, i) => ({
+          row: i + 1,
+          name: d.name,
+          email: d.email,
+          status: d.status === 'updated' ? 'skipped' : d.status,
+          message: d.status === 'updated' ? 'Atualizado com sucesso' : d.message,
+          partnerId: d.partnerId,
+        })),
+      })
     } catch (err) {
       toast({
         variant: 'destructive',
         title: 'Falha na importação',
-        description: err instanceof Error ? err.message : 'Erro ao importar parceiros.',
+        description: err instanceof Error ? err.message : 'Erro ao importar construtoras.',
       })
     } finally {
       setImporting(false)
@@ -279,94 +365,121 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => (!open ? handleClose() : null)}>
-      <DialogContent className="max-w-4xl w-[95vw] max-h-[90vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-5 pb-3 border-b border-slate-200 bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100">
-              <FileSpreadsheet className="w-4 h-4" />
+      <DialogContent className="max-w-5xl w-[96vw] max-h-[92vh] flex flex-col p-0 overflow-hidden bg-[#E5E0D5] border-stone-300 text-stone-900">
+        <DialogHeader className="p-5 pb-3 border-b border-stone-300/80 bg-[#D6CFC0]/60">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-[#B4552D]/15 text-[#B4552D] flex items-center justify-center border border-[#B4552D]/30 shrink-0">
+              <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900">
-                Importar Parceiros via Planilha
+              <DialogTitle className="text-base font-bold text-stone-900">
+                Importar Construtoras e Parceiros via Planilha
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500">
-                Cadastre parceiros em lote com login e perfil de parceiro a partir de Excel ou CSV.
+              <DialogDescription className="text-xs text-stone-600">
+                Lê planilhas com colunas de Empresa, Representantes, Telefones, Produtos e Regiões
+                de Atuação. Agrupa automaticamente por construtora.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
+        <div className="p-5 overflow-y-auto flex-1 space-y-4 text-xs">
           {/* Se exibindo resumo pós-importação */}
           {importSummary ? (
-            <div className="space-y-4 py-4">
-              <div className="p-5 rounded-xl border border-emerald-200 bg-emerald-50/60 text-center space-y-2">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+            <div className="space-y-4 py-2">
+              <div className="p-5 rounded-xl border border-emerald-300 bg-emerald-50/80 text-center space-y-2">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-2xs">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Importação Concluída com Sucesso
+                <h3 className="text-base font-bold text-stone-900">
+                  Importação de Construtoras Concluída
                 </h3>
-                <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  Os parceiros foram processados e vinculados à rede com acesso ao CRM.
+                <p className="text-xs text-stone-600 max-w-md mx-auto">
+                  As empresas foram processadas no banco de parceiros. Nenhuma construtora existente
+                  foi duplicada.
                 </p>
               </div>
 
-              {/* Cards de Resumo: X cadastrados, Y pulados, Z com erro */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50 text-center">
+              {/* Cards de Resumo: X novos cadastrados, Y atualizados, Z descartados/erros */}
+              <div className="grid grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-lg border border-emerald-300 bg-emerald-50 text-center">
                   <div className="text-2xl font-bold text-emerald-700">{importSummary.created}</div>
-                  <div className="text-xs font-medium text-emerald-900 mt-0.5">Cadastrados</div>
-                  <div className="text-[10px] text-emerald-700">Novos usuários criados</div>
+                  <div className="text-xs font-semibold text-emerald-900 mt-0.5">
+                    Novos Cadastrados
+                  </div>
+                  <div className="text-[10px] text-emerald-700">Construtoras novas inseridas</div>
                 </div>
-                <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50 text-center">
-                  <div className="text-2xl font-bold text-amber-700">{importSummary.skipped}</div>
-                  <div className="text-xs font-medium text-amber-900 mt-0.5">Pulados</div>
-                  <div className="text-[10px] text-amber-700">Já existiam no sistema</div>
+                <div className="p-3.5 rounded-lg border border-blue-300 bg-blue-50 text-center">
+                  <div className="text-2xl font-bold text-blue-700">{importSummary.updated}</div>
+                  <div className="text-xs font-semibold text-blue-900 mt-0.5">Atualizados</div>
+                  <div className="text-[10px] text-blue-700">Registros existentes enriquecidos</div>
                 </div>
-                <div className="p-3.5 rounded-lg border border-rose-200 bg-rose-50 text-center">
+                <div className="p-3.5 rounded-lg border border-stone-300 bg-stone-100/80 text-center">
+                  <div className="text-2xl font-bold text-stone-700">
+                    {importSummary.skipped + stats.toDiscard}
+                  </div>
+                  <div className="text-xs font-semibold text-stone-800 mt-0.5">
+                    Descartados / Pulados
+                  </div>
+                  <div className="text-[10px] text-stone-600">Linhas vazias ou sem empresa</div>
+                </div>
+                <div className="p-3.5 rounded-lg border border-rose-300 bg-rose-50 text-center">
                   <div className="text-2xl font-bold text-rose-700">{importSummary.errors}</div>
-                  <div className="text-xs font-medium text-rose-900 mt-0.5">Com Erro</div>
-                  <div className="text-[10px] text-rose-700">E-mail inválido ou falha</div>
+                  <div className="text-xs font-semibold text-rose-900 mt-0.5">Com Erro</div>
+                  <div className="text-[10px] text-rose-700">Falhas de validação</div>
                 </div>
               </div>
 
               {/* Detalhamento */}
               {importSummary.details.length > 0 && (
-                <div className="space-y-1.5 border border-slate-200 rounded-lg overflow-hidden">
-                  <div className="bg-slate-100 px-3 py-2 font-semibold text-slate-700 text-xs">
-                    Detalhes dos registros processados ({importSummary.details.length})
+                <div className="space-y-1.5 border border-stone-300 rounded-lg overflow-hidden bg-white/70">
+                  <div className="bg-stone-200/80 px-3.5 py-2 font-semibold text-stone-800 text-xs flex justify-between items-center">
+                    <span>Detalhes das empresas processadas ({importSummary.details.length})</span>
                   </div>
-                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                  <div className="max-h-56 overflow-y-auto divide-y divide-stone-200/60">
                     {importSummary.details.map((d, i) => (
                       <div
                         key={i}
-                        className="px-3 py-1.5 flex items-center justify-between text-[11px]"
+                        className="px-3.5 py-2 flex items-center justify-between text-[11px]"
                       >
                         <div className="flex items-center gap-2 truncate">
                           {d.status === 'created' && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          )}
+                          {d.status === 'updated' && (
+                            <RefreshCw className="w-4 h-4 text-blue-600 shrink-0" />
                           )}
                           {d.status === 'skipped' && (
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                           )}
                           {d.status === 'error' && (
-                            <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                           )}
-                          <span className="font-medium text-slate-800 truncate">{d.name}</span>
-                          <span className="text-slate-400">({d.email})</span>
+                          <span className="font-semibold text-stone-900 truncate">{d.name}</span>
+                          {d.email && (
+                            <span className="text-stone-500 text-[10px]">({d.email})</span>
+                          )}
                         </div>
-                        <div className="text-slate-500 shrink-0">
+                        <div className="shrink-0 font-medium">
                           {d.status === 'created' && (
-                            <span className="text-emerald-700 font-medium">Cadastrado</span>
+                            <span className="text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full text-[10px]">
+                              Novo parceiro
+                            </span>
+                          )}
+                          {d.status === 'updated' && (
+                            <span className="text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full text-[10px]">
+                              Atualizado
+                            </span>
                           )}
                           {d.status === 'skipped' && (
-                            <span className="text-amber-700 font-medium">
-                              {d.message || 'Já existia'}
+                            <span className="text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full text-[10px]">
+                              {d.message || 'Pulado'}
                             </span>
                           )}
                           {d.status === 'error' && (
-                            <span className="text-rose-700 font-medium">{d.message || 'Erro'}</span>
+                            <span className="text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-full text-[10px]">
+                              {d.message || 'Erro'}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -381,7 +494,7 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
               {!file ? (
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50/50 hover:bg-indigo-50/30 space-y-3"
+                  className="border-2 border-dashed border-stone-400/70 hover:border-[#B4552D] rounded-xl p-8 text-center cursor-pointer transition-colors bg-[#EAE6DF]/60 hover:bg-[#F2EFE8] space-y-3"
                 >
                   <input
                     ref={fileInputRef}
@@ -393,38 +506,48 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                       if (f) handleFileChange(f)
                     }}
                   />
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto shadow-2xs">
+                  <div className="w-12 h-12 rounded-2xl bg-[#B4552D]/15 text-[#B4552D] flex items-center justify-center mx-auto shadow-2xs border border-[#B4552D]/20">
                     <Upload className="w-6 h-6" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p className="text-sm font-bold text-stone-900">
                       Clique para escolher a planilha ou arraste o arquivo aqui
                     </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Suporte a Excel (.xlsx) e CSV com colunas de Nome, E-mail, Telefone, Empresa e
-                      CRECI
+                    <p className="text-xs text-stone-600 mt-1 max-w-md mx-auto">
+                      Suporte à planilha de construtoras (aba CONSTRUTORAS): colunas EMPRESA,
+                      REPRESENTANTE, TELEFONE, EMAIL, PROD_02, PROD_03, SITE e REGIÃO DE ATUAÇÃO
                     </p>
                   </div>
-                  <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-slate-400">
-                    <Badge variant="outline" className="font-normal text-[10px]">
-                      Excel (.xlsx)
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] text-stone-500">
+                    <Badge
+                      variant="outline"
+                      className="font-normal text-[10px] bg-white/60 border-stone-300"
+                    >
+                      Excel (.xlsx) ou CSV
                     </Badge>
-                    <Badge variant="outline" className="font-normal text-[10px]">
-                      CSV (.csv)
+                    <Badge
+                      variant="outline"
+                      className="font-normal text-[10px] bg-white/60 border-stone-300"
+                    >
+                      Agrupamento por construtora
                     </Badge>
-                    <Badge variant="outline" className="font-normal text-[10px]">
-                      Detecção automática de cabeçalho
+                    <Badge
+                      variant="outline"
+                      className="font-normal text-[10px] bg-white/60 border-stone-300"
+                    >
+                      Detecção de duplicados
                     </Badge>
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50">
+                <div className="flex items-center justify-between p-3 rounded-lg border border-stone-300 bg-[#EAE6DF]/80">
                   <div className="flex items-center gap-2.5 truncate">
-                    <FileSpreadsheet className="w-5 h-5 text-indigo-600 shrink-0" />
+                    <FileSpreadsheet className="w-5 h-5 text-[#B4552D] shrink-0" />
                     <div className="truncate">
-                      <div className="font-semibold text-slate-800 truncate">{file.name}</div>
-                      <div className="text-[11px] text-slate-500">
-                        {(file.size / 1024).toFixed(1)} KB • {rawGrid.length} linhas lidas
+                      <div className="font-bold text-stone-900 truncate">{file.name}</div>
+                      <div className="text-[11px] text-stone-600">
+                        {(file.size / 1024).toFixed(1)} KB • {rawGrid.length} linhas lidas •{' '}
+                        {stats.totalCompanies} empresas identificadas
                       </div>
                     </div>
                   </div>
@@ -432,37 +555,37 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     variant="ghost"
                     size="sm"
                     onClick={handleReset}
-                    className="text-xs text-slate-500 hover:text-rose-600"
+                    className="text-xs text-stone-600 hover:text-rose-700 hover:bg-rose-50"
                   >
                     Trocar planilha
                   </Button>
                 </div>
               )}
 
-              {/* Passo 2: Mapeamento de Colunas e Cabeçalho */}
+              {/* Passo 2: Mapeamento de Colunas */}
               {rawGrid.length > 0 && (
-                <div className="space-y-3 p-4 rounded-xl border border-slate-200 bg-white shadow-2xs">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="space-y-3 p-4 rounded-xl border border-stone-300 bg-[#EAE6DF]/70 shadow-2xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-stone-300/70">
                     <div>
-                      <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
-                        <Layers className="w-4 h-4 text-indigo-600" />
-                        Mapeamento de Colunas
+                      <h4 className="font-bold text-stone-900 flex items-center gap-1.5">
+                        <Layers className="w-4 h-4 text-[#B4552D]" />
+                        Mapeamento de Colunas Detectado
                       </h4>
-                      <p className="text-[11px] text-slate-500">
-                        Confirme ou ajuste a linha de cabeçalho e a coluna correspondente a cada
-                        dado.
+                      <p className="text-[11px] text-stone-600">
+                        Verifique o alinhamento das colunas da sua planilha com os campos do
+                        parceiro.
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs text-slate-600 whitespace-nowrap">
+                      <Label className="text-xs text-stone-700 whitespace-nowrap font-medium">
                         Linha de Cabeçalho:
                       </Label>
                       <Select
                         value={String(headerRowIdx)}
                         onValueChange={(val) => setHeaderRowIdx(Number(val))}
                       >
-                        <SelectTrigger className="h-8 w-28 text-xs bg-white">
+                        <SelectTrigger className="h-8 w-28 text-xs bg-white border-stone-300">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -476,17 +599,17 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 pt-1">
                     <div>
-                      <Label className="text-[11px] text-slate-700 flex items-center gap-1 mb-1 font-medium">
-                        <User className="w-3 h-3 text-indigo-600" />
-                        Nome *
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Building2 className="w-3 h-3 text-[#B4552D]" />
+                        Empresa *
                       </Label>
                       <Select
-                        value={String(mapping.name)}
-                        onValueChange={(v) => setMapping((m) => ({ ...m, name: Number(v) }))}
+                        value={String(mapping.company)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, company: Number(v) }))}
                       >
-                        <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -501,15 +624,17 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-slate-700 flex items-center gap-1 mb-1 font-medium">
-                        <Mail className="w-3 h-3 text-indigo-600" />
-                        E-mail *
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <User className="w-3 h-3 text-[#B4552D]" />
+                        Representante
                       </Label>
                       <Select
-                        value={String(mapping.email)}
-                        onValueChange={(v) => setMapping((m) => ({ ...m, email: Number(v) }))}
+                        value={String(mapping.representative)}
+                        onValueChange={(v) =>
+                          setMapping((m) => ({ ...m, representative: Number(v) }))
+                        }
                       >
-                        <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -524,15 +649,15 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-slate-700 flex items-center gap-1 mb-1 font-medium">
-                        <Phone className="w-3 h-3 text-indigo-600" />
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Phone className="w-3 h-3 text-[#B4552D]" />
                         Telefone
                       </Label>
                       <Select
                         value={String(mapping.phone)}
                         onValueChange={(v) => setMapping((m) => ({ ...m, phone: Number(v) }))}
                       >
-                        <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -547,15 +672,15 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-slate-700 flex items-center gap-1 mb-1 font-medium">
-                        <Building2 className="w-3 h-3 text-indigo-600" />
-                        Empresa / Imob.
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Mail className="w-3 h-3 text-[#B4552D]" />
+                        E-mail
                       </Label>
                       <Select
-                        value={String(mapping.company)}
-                        onValueChange={(v) => setMapping((m) => ({ ...m, company: Number(v) }))}
+                        value={String(mapping.email)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, email: Number(v) }))}
                       >
-                        <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -570,15 +695,107 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-slate-700 flex items-center gap-1 mb-1 font-medium">
-                        <FileText className="w-3 h-3 text-indigo-600" />
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Globe className="w-3 h-3 text-[#B4552D]" />
+                        Site
+                      </Label>
+                      <Select
+                        value={String(mapping.site)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, site: Number(v) }))}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="-1">Não mapear</SelectItem>
+                          {headerOptions.map((opt) => (
+                            <SelectItem key={opt.index} value={String(opt.index)}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Package className="w-3 h-3 text-[#B4552D]" />
+                        PROD_02
+                      </Label>
+                      <Select
+                        value={String(mapping.product2)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, product2: Number(v) }))}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="-1">Não mapear</SelectItem>
+                          {headerOptions.map((opt) => (
+                            <SelectItem key={opt.index} value={String(opt.index)}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <Package className="w-3 h-3 text-[#B4552D]" />
+                        PROD_03
+                      </Label>
+                      <Select
+                        value={String(mapping.product3)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, product3: Number(v) }))}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="-1">Não mapear</SelectItem>
+                          {headerOptions.map((opt) => (
+                            <SelectItem key={opt.index} value={String(opt.index)}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="col-span-2">
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <MapPin className="w-3 h-3 text-[#B4552D]" />
+                        Região de Atuação
+                      </Label>
+                      <Select
+                        value={String(mapping.regions)}
+                        onValueChange={(v) => setMapping((m) => ({ ...m, regions: Number(v) }))}
+                      >
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="-1">Não mapear</SelectItem>
+                          {headerOptions.map((opt) => (
+                            <SelectItem key={opt.index} value={String(opt.index)}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label className="text-[11px] text-stone-800 flex items-center gap-1 mb-1 font-semibold">
+                        <FileText className="w-3 h-3 text-[#B4552D]" />
                         CRECI
                       </Label>
                       <Select
                         value={String(mapping.creci)}
                         onValueChange={(v) => setMapping((m) => ({ ...m, creci: Number(v) }))}
                       >
-                        <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectTrigger className="h-8 text-xs bg-white border-stone-300">
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -600,155 +817,181 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Badge
                     variant="outline"
-                    className="bg-emerald-50 text-emerald-800 border-emerald-200"
+                    className="bg-emerald-100/90 text-emerald-900 border-emerald-300 font-semibold"
                   >
-                    <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" />
-                    {stats.valid} prontos p/ cadastrar
+                    <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-700" />
+                    {stats.toCreate} construtoras novas a cadastrar
                   </Badge>
 
-                  {stats.alreadyInDb > 0 && (
+                  {stats.toUpdate > 0 && (
                     <Badge
                       variant="outline"
-                      className="bg-amber-50 text-amber-800 border-amber-200"
+                      className="bg-blue-100/90 text-blue-900 border-blue-300 font-semibold"
                     >
-                      <AlertTriangle className="w-3 h-3 mr-1 text-amber-600" />
-                      {stats.alreadyInDb} já no banco (serão pulados)
+                      <RefreshCw className="w-3 h-3 mr-1 text-blue-700" />
+                      {stats.toUpdate} já no banco (serão atualizadas sem duplicar)
                     </Badge>
                   )}
 
-                  {stats.pending > 0 && (
-                    <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-200">
-                      <AlertCircle className="w-3 h-3 mr-1 text-rose-600" />
-                      {stats.pending} com e-mail/nome pendente
+                  {stats.toDiscard > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="bg-stone-200/90 text-stone-800 border-stone-300 font-normal"
+                    >
+                      <AlertCircle className="w-3 h-3 mr-1 text-stone-600" />
+                      {stats.toDiscard} descartadas (sem nome)
                     </Badge>
                   )}
 
-                  {stats.discardedDuplicates > 0 && (
+                  {stats.discardedEmptyRows > 0 && (
                     <Badge
                       variant="outline"
-                      className="bg-slate-100 text-slate-700 border-slate-200"
+                      className="bg-stone-200/90 text-stone-700 border-stone-300 font-normal"
                     >
-                      {stats.discardedDuplicates} duplicadas no arquivo (descartadas)
-                    </Badge>
-                  )}
-
-                  {stats.discardedEmpty > 0 && (
-                    <Badge
-                      variant="outline"
-                      className="bg-slate-100 text-slate-700 border-slate-200"
-                    >
-                      {stats.discardedEmpty} linhas vazias descartadas
+                      {stats.discardedEmptyRows} linhas vazias ignoradas
                     </Badge>
                   )}
                 </div>
               )}
 
-              {/* Tabela de Prévia Editável */}
-              {editableRows.length > 0 && (
-                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                  <div className="bg-slate-100 px-3.5 py-2 font-bold text-slate-700 text-xs flex items-center justify-between">
+              {/* Tabela de Prévia Agrupada por Empresa */}
+              {editableCompanies.length > 0 && (
+                <div className="border border-stone-300 rounded-xl overflow-hidden shadow-2xs bg-white">
+                  <div className="bg-stone-200/70 px-3.5 py-2 font-bold text-stone-800 text-xs flex items-center justify-between">
                     <span>
-                      Prévia dos Dados ({editableRows.length} linhas) — Edite diretamente nas
-                      células se necessário
+                      Prévia Agrupada por Construtora ({editableCompanies.length} empresas
+                      encontradas)
                     </span>
-                    <span className="text-[11px] font-normal text-slate-500">
-                      Linhas destacadas em vermelho têm e-mail ausente ou inválido
+                    <span className="text-[11px] font-normal text-stone-600">
+                      1 parceiro por empresa • Demais representantes salvos nas notas
                     </span>
                   </div>
 
-                  <div className="max-h-64 overflow-y-auto">
+                  <div className="max-h-72 overflow-y-auto">
                     <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200 z-10">
+                      <thead className="bg-[#EAE6DF] text-stone-700 sticky top-0 border-b border-stone-300 z-10 font-semibold">
                         <tr>
-                          <th className="py-2 px-2.5 w-12 text-center text-slate-400">#</th>
-                          <th className="py-2 px-2.5">Nome *</th>
-                          <th className="py-2 px-2.5">E-mail *</th>
-                          <th className="py-2 px-2.5">Telefone</th>
-                          <th className="py-2 px-2.5">Empresa</th>
-                          <th className="py-2 px-2.5 w-24">CRECI</th>
-                          <th className="py-2 px-2.5 w-32 text-center">Situação</th>
+                          <th className="py-2 px-2.5 w-10 text-center text-stone-500">#</th>
+                          <th className="py-2 px-2.5 min-w-[180px]">Empresa (Construtora) *</th>
+                          <th className="py-2 px-2.5 min-w-[140px]">1º Representante</th>
+                          <th className="py-2 px-2.5 min-w-[120px]">Telefone</th>
+                          <th className="py-2 px-2.5 min-w-[140px]">E-mail</th>
+                          <th className="py-2 px-2.5 min-w-[140px]">Produtos</th>
+                          <th className="py-2 px-2.5 min-w-[150px]">Praças (Cidade/UF)</th>
+                          <th className="py-2 px-2.5 w-28 text-center">Ação</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {editableRows.map((row, idx) => {
-                          const isInvalid = !row.isEmailValid || !row.name.trim()
-                          const isAlready =
-                            row.isAlreadyInDb ||
-                            existingDbEmails.has(row.email.trim().toLowerCase())
-
-                          let rowClass = 'hover:bg-slate-50/70'
-                          if (isInvalid) rowClass = 'bg-rose-50/50 hover:bg-rose-50/80'
-                          else if (isAlready) rowClass = 'bg-amber-50/40 hover:bg-amber-50/70'
+                      <tbody className="divide-y divide-stone-200">
+                        {editableCompanies.map((c, idx) => {
+                          let rowClass = 'hover:bg-stone-50'
+                          if (c.action === 'discard') {
+                            rowClass = 'bg-stone-100/70 hover:bg-stone-100 text-stone-400'
+                          } else if (c.action === 'update') {
+                            rowClass = 'bg-blue-50/40 hover:bg-blue-50/70'
+                          } else {
+                            rowClass = 'bg-emerald-50/30 hover:bg-emerald-50/60'
+                          }
 
                           return (
                             <tr key={idx} className={rowClass}>
-                              <td className="py-1 px-2.5 text-center text-slate-400 font-mono text-[10px]">
-                                {row.rowNumber}
+                              <td className="py-1 px-2.5 text-center text-stone-400 font-mono text-[10px]">
+                                {idx + 1}
                               </td>
                               <td className="py-1 px-1.5">
                                 <Input
-                                  value={row.name}
-                                  onChange={(e) => handleUpdateRowCell(idx, 'name', e.target.value)}
-                                  className="h-7 text-xs bg-white/80"
-                                  placeholder="Nome obrigatório"
-                                />
-                              </td>
-                              <td className="py-1 px-1.5">
-                                <Input
-                                  value={row.email}
+                                  value={c.company}
                                   onChange={(e) =>
-                                    handleUpdateRowCell(idx, 'email', e.target.value)
+                                    handleUpdateCompanyCell(idx, 'company', e.target.value)
                                   }
-                                  className={`h-7 text-xs ${
-                                    !row.isEmailValid
-                                      ? 'border-rose-400 bg-rose-50/60 focus-visible:ring-rose-400'
-                                      : 'bg-white/80'
-                                  }`}
-                                  placeholder="email@exemplo.com"
+                                  className="h-7 text-xs bg-white border-stone-300 font-medium"
+                                  placeholder="Nome da construtora"
+                                />
+                                {c.sourceRows.length > 1 && (
+                                  <span className="text-[10px] text-stone-500 block mt-0.5">
+                                    Agrupa {c.sourceRows.length} linhas (linhas{' '}
+                                    {c.sourceRows.join(', ')})
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-1 px-1.5">
+                                <Input
+                                  value={c.contact_name}
+                                  onChange={(e) =>
+                                    handleUpdateCompanyCell(idx, 'contact_name', e.target.value)
+                                  }
+                                  className="h-7 text-xs bg-white border-stone-300"
+                                  placeholder="Nome do contato"
+                                />
+                                {c.otherRepresentatives.length > 0 && (
+                                  <span className="text-[10px] text-stone-500 block mt-0.5">
+                                    + {c.otherRepresentatives.length} outro(s) rep. nas notas
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-1 px-1.5">
+                                <Input
+                                  value={c.phone}
+                                  onChange={(e) =>
+                                    handleUpdateCompanyCell(idx, 'phone', e.target.value)
+                                  }
+                                  className="h-7 text-xs bg-white border-stone-300"
+                                  placeholder="Apenas dígitos"
                                 />
                               </td>
                               <td className="py-1 px-1.5">
                                 <Input
-                                  value={row.phone}
+                                  value={c.email}
                                   onChange={(e) =>
-                                    handleUpdateRowCell(idx, 'phone', e.target.value)
+                                    handleUpdateCompanyCell(idx, 'email', e.target.value)
                                   }
-                                  className="h-7 text-xs bg-white/80"
-                                  placeholder="(00) 00000-0000"
+                                  className="h-7 text-xs bg-white border-stone-300"
+                                  placeholder="email@empresa.com"
                                 />
                               </td>
-                              <td className="py-1 px-1.5">
-                                <Input
-                                  value={row.company}
-                                  onChange={(e) =>
-                                    handleUpdateRowCell(idx, 'company', e.target.value)
-                                  }
-                                  className="h-7 text-xs bg-white/80"
-                                  placeholder="Imobiliária / Empresa"
-                                />
+                              <td className="py-1 px-2">
+                                {c.products.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1 max-w-[200px]">
+                                    {c.products.map((p, pi) => (
+                                      <Badge
+                                        key={pi}
+                                        variant="outline"
+                                        className="text-[9px] px-1 py-0 bg-white border-blue-200 text-blue-900 font-normal"
+                                      >
+                                        {p}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-stone-400 italic text-[11px]">-</span>
+                                )}
                               </td>
-                              <td className="py-1 px-1.5">
-                                <Input
-                                  value={row.creci}
-                                  onChange={(e) =>
-                                    handleUpdateRowCell(idx, 'creci', e.target.value)
-                                  }
-                                  className="h-7 text-xs bg-white/80"
-                                  placeholder="CRECI"
-                                />
+                              <td className="py-1 px-2">
+                                {c.operating_regions.length > 0 ? (
+                                  <div
+                                    className="text-[11px] text-stone-700 max-w-[220px] truncate"
+                                    title={c.operating_regions.join(', ')}
+                                  >
+                                    {c.operating_regions.join(', ')}
+                                  </div>
+                                ) : (
+                                  <span className="text-stone-400 italic text-[11px]">-</span>
+                                )}
                               </td>
                               <td className="py-1 px-2 text-center whitespace-nowrap">
-                                {isInvalid ? (
-                                  <span className="inline-flex items-center text-[10px] text-rose-700 bg-rose-100/70 px-2 py-0.5 rounded-full font-medium">
-                                    <XCircle className="w-3 h-3 mr-1" /> Pendente
+                                {c.action === 'discard' ? (
+                                  <span className="inline-flex items-center text-[10px] text-stone-600 bg-stone-200/80 px-2 py-0.5 rounded-full font-medium">
+                                    <XCircle className="w-3 h-3 mr-1 text-stone-500" /> Descartado
                                   </span>
-                                ) : isAlready ? (
-                                  <span className="inline-flex items-center text-[10px] text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-full font-medium">
-                                    <AlertTriangle className="w-3 h-3 mr-1" /> Já existe
+                                ) : c.action === 'update' ? (
+                                  <span
+                                    className="inline-flex items-center text-[10px] text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full font-semibold border border-blue-200"
+                                    title={`Já existe como: ${c.existingPartnerName}`}
+                                  >
+                                    <RefreshCw className="w-3 h-3 mr-1 text-blue-600" /> Atualizar
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center text-[10px] text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full font-medium">
-                                    <CheckCircle2 className="w-3 h-3 mr-1" /> Válido
+                                  <span className="inline-flex items-center text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
+                                    <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600" /> Novo
                                   </span>
                                 )}
                               </td>
@@ -764,8 +1007,14 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
           )}
         </div>
 
-        <DialogFooter className="p-4 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between sm:justify-between">
-          <Button variant="outline" size="sm" onClick={handleClose} disabled={importing}>
+        <DialogFooter className="p-4 border-t border-stone-300 bg-[#D6CFC0]/70 flex items-center justify-between sm:justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleClose}
+            disabled={importing}
+            className="border-stone-300 bg-white hover:bg-stone-100 text-stone-800"
+          >
             {importSummary ? 'Fechar' : 'Cancelar'}
           </Button>
 
@@ -773,8 +1022,10 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
             <div className="flex items-center gap-2">
               <Button
                 onClick={handleConfirmImport}
-                disabled={importing || stats.valid === 0 || loadingFile}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 gap-1.5 shadow-xs"
+                disabled={
+                  importing || (stats.toCreate === 0 && stats.toUpdate === 0) || loadingFile
+                }
+                className="bg-[#B4552D] hover:bg-[#9C4520] text-white text-xs h-9 gap-1.5 shadow-xs font-semibold px-4"
               >
                 {importing ? (
                   <>
@@ -782,7 +1033,9 @@ export function PartnerImportModal({ isOpen, onClose, onSuccess }: PartnerImport
                   </>
                 ) : (
                   <>
-                    <span>Confirmar Cadastro ({stats.valid})</span>
+                    <span>
+                      Confirmar Importação ({stats.toCreate} novos, {stats.toUpdate} atualizar)
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}

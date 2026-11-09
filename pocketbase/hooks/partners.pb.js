@@ -104,6 +104,203 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
   return e.json(400, { message: 'Ação desconhecida' })
 })
 
+// 1.05 Endpoint para importação em lote e atualização segura de parceiros (sem criar login)
+routerAdd('POST', '/backend/v1/partners/batch-import', (e) => {
+  if (!e.hasSuperuserAuth()) {
+    const auth = e.auth
+    if (!auth) {
+      return e.json(401, { message: 'Não autorizado: faça login para continuar.' })
+    }
+    const role = auth.getString('role')
+    const isMaster = auth.getBool('is_master')
+    if (role !== 'admin' && role !== 'gestor' && !isMaster) {
+      return e.json(403, { message: 'Apenas Administradores e Gestores podem importar parceiros.' })
+    }
+  }
+
+  const body = e.requestInfo().body || {}
+  const items = Array.isArray(body.items) ? body.items : []
+  const updates = Array.isArray(body.updates) ? body.updates : []
+
+  if (items.length === 0 && updates.length === 0) {
+    return e.json(400, { message: 'Nenhum parceiro para criar ou atualizar.' })
+  }
+
+  const partnersCol = e.app.findCollectionByNameOrId('partners')
+
+  let createdCount = 0
+  let updatedCount = 0
+  let skippedCount = 0
+  let errorCount = 0
+  const details = []
+
+  // 1. Processar atualizações de parceiros existentes
+  for (let i = 0; i < updates.length; i++) {
+    const u = updates[i] || {}
+    const pId = String(u.id || '').trim()
+    if (!pId) continue
+
+    try {
+      let partnerRec
+      try {
+        partnerRec = e.app.findRecordById('partners', pId)
+      } catch (_) {
+        partnerRec = null
+      }
+
+      if (!partnerRec) {
+        errorCount++
+        details.push({
+          name: u.name || 'Parceiro desconhecido',
+          email: u.email || '',
+          status: 'error',
+          message: 'Parceiro não encontrado no banco',
+        })
+        continue
+      }
+
+      // Preencher campos que estejam vazios no registro existente
+      const curContact = partnerRec.getString('contact_name')
+      if (!curContact && u.contact_name) partnerRec.set('contact_name', u.contact_name)
+
+      const curPhone = partnerRec.getString('phone')
+      if (!curPhone && u.phone) partnerRec.set('phone', u.phone)
+
+      const curWhatsapp = partnerRec.getString('whatsapp')
+      if (!curWhatsapp && u.whatsapp) partnerRec.set('whatsapp', u.whatsapp)
+
+      const curEmail = partnerRec.getString('email')
+      if (!curEmail && u.email) partnerRec.set('email', u.email)
+
+      // Anexar / mesclar produtos
+      if (Array.isArray(u.products) && u.products.length > 0) {
+        let currentProds = []
+        try {
+          const rawProds = partnerRec.get('products')
+          if (Array.isArray(rawProds)) currentProds = rawProds
+          else if (typeof rawProds === 'string' && rawProds) currentProds = JSON.parse(rawProds)
+        } catch (_) {
+          currentProds = []
+        }
+        const mergedProds = Array.from(new Set([...(currentProds || []), ...u.products]))
+        partnerRec.set('products', JSON.stringify(mergedProds))
+      }
+
+      // Anexar / mesclar operating_regions
+      if (Array.isArray(u.operating_regions) && u.operating_regions.length > 0) {
+        let currentRegs = []
+        try {
+          const rawRegs = partnerRec.get('operating_regions')
+          if (Array.isArray(rawRegs)) currentRegs = rawRegs
+          else if (typeof rawRegs === 'string' && rawRegs) currentRegs = JSON.parse(rawRegs)
+        } catch (_) {
+          currentRegs = []
+        }
+        const mergedRegs = Array.from(new Set([...(currentRegs || []), ...u.operating_regions]))
+        partnerRec.set('operating_regions', JSON.stringify(mergedRegs))
+      }
+
+      // Notes: se houver nota nova montada (site / outros reps), mesclar
+      if (u.notes) {
+        const curNotes = partnerRec.getString('notes') || ''
+        if (!curNotes) {
+          partnerRec.set('notes', u.notes)
+        } else if (u.notes && curNotes.indexOf(u.notes) === -1) {
+          partnerRec.set('notes', curNotes + '\n\n' + u.notes)
+        }
+      }
+
+      e.app.save(partnerRec)
+      updatedCount++
+      details.push({
+        name: partnerRec.getString('name') || u.name,
+        email: partnerRec.getString('email') || u.email || '',
+        status: 'updated',
+        partnerId: partnerRec.id,
+      })
+    } catch (upErr) {
+      errorCount++
+      details.push({
+        name: u.name || 'Erro ao atualizar',
+        email: u.email || '',
+        status: 'error',
+        message: String(upErr && upErr.message ? upErr.message : upErr),
+      })
+    }
+  }
+
+  // 2. Processar novas criações de parceiros
+  for (let i = 0; i < items.length; i++) {
+    const raw = items[i] || {}
+    const companyName = String(raw.name || '').trim()
+
+    if (!companyName) {
+      skippedCount++
+      continue
+    }
+
+    try {
+      const partnerRec = new Record(partnersCol)
+      partnerRec.set('name', companyName)
+      if (raw.contact_name) partnerRec.set('contact_name', raw.contact_name)
+      if (raw.phone) partnerRec.set('phone', raw.phone)
+      if (raw.whatsapp) partnerRec.set('whatsapp', raw.whatsapp)
+      if (raw.email) partnerRec.set('email', raw.email)
+
+      partnerRec.set('partner_type', raw.partner_type || 'Construtor / Construtora')
+      partnerRec.set('is_active', raw.is_active !== false)
+      partnerRec.set('has_login', false)
+      partnerRec.set('default_permission', raw.default_permission || 'view')
+      partnerRec.set('allowed_stages', '[]')
+      partnerRec.set('allowed_land_ids', '[]')
+      partnerRec.set('land_permissions', '{}')
+
+      if (raw.notes) {
+        partnerRec.set('notes', raw.notes)
+      }
+
+      if (Array.isArray(raw.products) && raw.products.length > 0) {
+        partnerRec.set('products', JSON.stringify(raw.products))
+      } else {
+        partnerRec.set('products', '[]')
+      }
+
+      if (Array.isArray(raw.operating_regions) && raw.operating_regions.length > 0) {
+        partnerRec.set('operating_regions', JSON.stringify(raw.operating_regions))
+      } else {
+        partnerRec.set('operating_regions', '[]')
+      }
+
+      e.app.save(partnerRec)
+      createdCount++
+      details.push({
+        name: companyName,
+        email: raw.email || '',
+        status: 'created',
+        partnerId: partnerRec.id,
+      })
+    } catch (crErr) {
+      errorCount++
+      details.push({
+        name: companyName,
+        email: raw.email || '',
+        status: 'error',
+        message: String(crErr && crErr.message ? crErr.message : crErr),
+      })
+    }
+  }
+
+  return e.json(200, {
+    success: true,
+    total: items.length + updates.length,
+    created: createdCount,
+    updated: updatedCount,
+    skipped: skippedCount,
+    errors: errorCount,
+    details: details,
+  })
+})
+
 // 1.1 Endpoint corporativo para envio da Apresentação de Terreno via Gmail do usuário conectado
 routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   const auth = e.auth

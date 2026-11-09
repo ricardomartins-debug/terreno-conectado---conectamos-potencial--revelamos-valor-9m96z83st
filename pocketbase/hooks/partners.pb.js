@@ -5,22 +5,27 @@
 
 // 1. Endpoint para gerenciar credenciais de usuário para um parceiro
 routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
-  const auth = e.auth
-  if (!auth) {
-    return e.json(401, { message: 'Não autorizado' })
-  }
+  if (!e.hasSuperuserAuth()) {
+    const auth = e.auth
+    if (!auth) {
+      return e.json(401, { message: 'Não autorizado' })
+    }
 
-  // Apenas usuários internos podem criar credenciais de parceiro
-  const role = auth.getString('role')
-  if (role === 'parceiro') {
-    return e.json(403, { message: 'Acesso negado: apenas administradores podem gerenciar acessos' })
+    // Apenas Admin e Gestor podem gerenciar acessos de parceiro
+    const role = auth.getString('role')
+    const isMaster = auth.getBool('is_master')
+    if (role !== 'admin' && role !== 'gestor' && !isMaster) {
+      return e.json(403, {
+        message: 'Acesso negado: apenas Administradores e Gestores podem gerenciar acessos',
+      })
+    }
   }
 
   const data = e.requestInfo().body || {}
   const partnerId = data.partnerId
   const email = (data.email || '').trim().toLowerCase()
   const password = data.password
-  const action = data.action || 'create' // 'create' | 'reset_password'
+  const action = data.action || 'create' // 'create' | 'reset_password' | 'deactivate' | 'reactivate'
 
   if (!partnerId) {
     return e.json(400, { message: 'partnerId é obrigatório' })
@@ -58,6 +63,7 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
       existingUser.set('name', partnerRecord.getString('name'))
       existingUser.set('role', 'parceiro')
       existingUser.set('partner_id', partnerRecord.id)
+      existingUser.set('is_active', true)
       existingUser.setVerified(true)
       e.app.save(existingUser)
     } else {
@@ -68,6 +74,7 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
       newUser.set('name', partnerRecord.getString('name'))
       newUser.set('role', 'parceiro')
       newUser.set('partner_id', partnerRecord.id)
+      newUser.set('is_active', true)
       if (partnerRecord.getString('phone')) {
         newUser.set('phone', partnerRecord.getString('phone'))
       }
@@ -97,8 +104,38 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
     }
     const userRec = e.app.findRecordById('_pb_users_auth_', userId)
     userRec.setPassword(password)
+    userRec.set('is_active', true)
     e.app.save(userRec)
     return e.json(200, { success: true, message: 'Senha atualizada com sucesso' })
+  }
+
+  if (action === 'deactivate') {
+    const userId = partnerRecord.getString('user_id')
+    if (userId) {
+      try {
+        const userRec = e.app.findRecordById('_pb_users_auth_', userId)
+        userRec.set('is_active', false)
+        e.app.save(userRec)
+      } catch (_) {}
+    }
+    partnerRecord.set('has_login', false)
+    e.app.save(partnerRecord)
+    return e.json(200, { success: true, message: 'Login do parceiro desativado com sucesso' })
+  }
+
+  if (action === 'reactivate') {
+    const userId = partnerRecord.getString('user_id')
+    if (!userId) {
+      return e.json(400, { message: 'Parceiro não possui usuário vinculado para reativar' })
+    }
+    try {
+      const userRec = e.app.findRecordById('_pb_users_auth_', userId)
+      userRec.set('is_active', true)
+      e.app.save(userRec)
+    } catch (_) {}
+    partnerRecord.set('has_login', true)
+    e.app.save(partnerRecord)
+    return e.json(200, { success: true, message: 'Login do parceiro reativado com sucesso' })
   }
 
   return e.json(400, { message: 'Ação desconhecida' })
@@ -171,6 +208,33 @@ routerAdd('POST', '/backend/v1/partners/batch-import', (e) => {
 
       const curEmail = partnerRec.getString('email')
       if (!curEmail && u.email) partnerRec.set('email', u.email)
+
+      // Se não possui contacts_data mas tem contato agora, gerar
+      const curContactsRaw = partnerRec.getString('contacts_data')
+      if (!curContactsRaw || curContactsRaw === '[]' || curContactsRaw === '') {
+        const cName = partnerRec.getString('contact_name') || u.contact_name || ''
+        const cPhone =
+          partnerRec.getString('phone') ||
+          partnerRec.getString('whatsapp') ||
+          u.phone ||
+          u.whatsapp ||
+          ''
+        const cEmail = partnerRec.getString('email') || u.email || ''
+        if (cName || cPhone || cEmail) {
+          partnerRec.set(
+            'contacts_data',
+            JSON.stringify([
+              {
+                id: 'c_' + Date.now().toString(36),
+                name: cName,
+                phone: cPhone,
+                email: cEmail,
+                role: '',
+              },
+            ]),
+          )
+        }
+      }
 
       // Anexar / mesclar produtos
       if (Array.isArray(u.products) && u.products.length > 0) {
@@ -254,6 +318,23 @@ routerAdd('POST', '/backend/v1/partners/batch-import', (e) => {
       partnerRec.set('allowed_stages', '[]')
       partnerRec.set('allowed_land_ids', '[]')
       partnerRec.set('land_permissions', '{}')
+
+      if (raw.contact_name || raw.phone || raw.whatsapp || raw.email) {
+        partnerRec.set(
+          'contacts_data',
+          JSON.stringify([
+            {
+              id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+              name: raw.contact_name || '',
+              phone: raw.phone || raw.whatsapp || '',
+              email: raw.email || '',
+              role: '',
+            },
+          ]),
+        )
+      } else {
+        partnerRec.set('contacts_data', '[]')
+      }
 
       if (raw.notes) {
         partnerRec.set('notes', raw.notes)

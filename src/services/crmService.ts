@@ -362,6 +362,9 @@ export const partnersService = {
     if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
       payload.land_permissions = JSON.stringify(payload.land_permissions)
     }
+    if (payload.contacts_data && typeof payload.contacts_data !== 'string') {
+      payload.contacts_data = JSON.stringify(payload.contacts_data)
+    }
     for (const f of ['interest_areas', 'segments', 'products', 'operating_regions'] as const) {
       if (Array.isArray(payload[f])) {
         payload[f] = JSON.stringify(payload[f])
@@ -381,6 +384,9 @@ export const partnersService = {
     if (payload.land_permissions && typeof payload.land_permissions !== 'string') {
       payload.land_permissions = JSON.stringify(payload.land_permissions)
     }
+    if (payload.contacts_data && typeof payload.contacts_data !== 'string') {
+      payload.contacts_data = JSON.stringify(payload.contacts_data)
+    }
     for (const f of ['interest_areas', 'segments', 'products', 'operating_regions'] as const) {
       if (Array.isArray(payload[f])) {
         payload[f] = JSON.stringify(payload[f])
@@ -397,7 +403,7 @@ export const partnersService = {
     partnerId: string
     email?: string
     password?: string
-    action: 'create' | 'reset_password'
+    action: 'create' | 'reset_password' | 'deactivate' | 'reactivate'
   }): Promise<{ success: boolean; message?: string }> {
     return await pb.send('/backend/v1/partner-portal/manage-user', {
       method: 'POST',

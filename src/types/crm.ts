@@ -20,6 +20,14 @@ export interface User {
 
 export type PartnerActionPermission = 'view' | 'comment' | 'attach'
 
+export interface PartnerContactItem {
+  id: string
+  name: string
+  phone?: string
+  email?: string
+  role?: string // cargo opcional (ex: Diretor de Expansão, Novos Negócios, etc.)
+}
+
 export interface PartnerRecord {
   id: string
   name: string
@@ -28,6 +36,7 @@ export interface PartnerRecord {
   phone?: string
   whatsapp?: string
   email?: string
+  contacts_data?: PartnerContactItem[] | string
   company?: string
   creci?: string
   notes?: string

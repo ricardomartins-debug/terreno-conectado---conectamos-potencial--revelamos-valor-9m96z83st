@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T01:12:17.023Z",
+  "generatedAt": "2026-11-09T01:45:00.525Z",
   "collections": [
     {
       "name": "users",
@@ -1092,6 +1092,12 @@
         },
         {
           "name": "operating_regions",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contacts_data",
           "type": "json",
           "required": false,
           "system": false

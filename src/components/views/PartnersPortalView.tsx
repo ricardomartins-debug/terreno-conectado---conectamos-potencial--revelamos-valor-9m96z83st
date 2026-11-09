@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import type { Land, PartnerRecord, Stage } from '@/types/crm'
+import type { Land, PartnerRecord, Stage, PartnerContactItem } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
 import { PartnerProfileSummary } from '@/components/partners/PartnerProfileSection'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -21,6 +21,7 @@ import {
   AlertCircle,
   Building,
   FileSpreadsheet,
+  Briefcase,
 } from 'lucide-react'
 
 interface PartnersViewProps {
@@ -192,20 +193,48 @@ export function PartnersPortalView({
             const allowedStages = safeJsonParse<string[]>(partner.allowed_stages, [])
             const allowedLandIds = safeJsonParse<string[]>(partner.allowed_land_ids, [])
 
+            // Resolução de múltiplos contatos: contacts_data ou fallback para dados legados
+            const parsedContacts = safeJsonParse<PartnerContactItem[]>(partner.contacts_data, [])
+            const contactList: PartnerContactItem[] =
+              Array.isArray(parsedContacts) && parsedContacts.length > 0
+                ? parsedContacts
+                : partner.contact_name || partner.phone || partner.email || partner.whatsapp
+                  ? [
+                      {
+                        id: 'legacy',
+                        name: partner.contact_name || '',
+                        phone: partner.phone || partner.whatsapp || '',
+                        email: partner.email || '',
+                      },
+                    ]
+                  : []
+
+            const primaryContact = contactList[0] || null
+            const extraContactsCount = Math.max(0, contactList.length - 1)
+
             return (
               <Card
                 key={partner.id}
-                className="border-slate-200 shadow-2xs bg-white hover:border-indigo-300 transition-all flex flex-col justify-between"
+                onClick={() => onEditPartner(partner)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onEditPartner(partner)
+                  }
+                }}
+                className="border-slate-200 shadow-2xs bg-white hover:border-indigo-400 hover:shadow-sm transition-all flex flex-col justify-between cursor-pointer select-none group"
               >
                 <div>
                   <CardHeader className="p-4 pb-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-slate-900 leading-tight block truncate">
+                        <span className="text-xs font-bold text-slate-900 group-hover:text-indigo-900 leading-tight block truncate transition-colors">
                           {partner.name}
                         </span>
                         {partner.partner_type && (
-                          <CardDescription className="text-[11px] text-indigo-600 font-medium">
+                          <CardDescription className="text-[11px] text-brand-terracota font-medium">
                             {partner.partner_type}
                           </CardDescription>
                         )}
@@ -219,20 +248,41 @@ export function PartnersPortalView({
                   <CardContent className="p-4 pt-1 space-y-3 text-xs">
                     {/* Contatos */}
                     <div className="space-y-1 text-slate-600 text-[11px]">
-                      {partner.contact_name && (
-                        <div>
-                          Contato: <strong>{partner.contact_name}</strong>
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="truncate">
+                          Contato:{' '}
+                          <strong>
+                            {primaryContact?.name || partner.contact_name || 'Não informado'}
+                          </strong>
+                        </div>
+                        {extraContactsCount > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] h-4 px-1.5 font-bold shrink-0 bg-indigo-50 text-indigo-700 border border-indigo-200"
+                            title={`${extraContactsCount} outro(s) contato(s) cadastrado(s)`}
+                          >
+                            +{extraContactsCount}
+                          </Badge>
+                        )}
+                      </div>
+
+                      {primaryContact?.role && (
+                        <div className="flex items-center gap-1.5 text-slate-500 text-[10px] truncate">
+                          <Briefcase className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span>{primaryContact.role}</span>
                         </div>
                       )}
-                      {(partner.phone || partner.whatsapp) && (
+
+                      {(primaryContact?.phone || partner.phone || partner.whatsapp) && (
                         <div className="flex items-center gap-1.5">
-                          <Phone className="w-3 h-3 text-slate-400" />{' '}
-                          {partner.whatsapp || partner.phone}
+                          <Phone className="w-3 h-3 text-slate-400 shrink-0" />{' '}
+                          {primaryContact?.phone || partner.whatsapp || partner.phone}
                         </div>
                       )}
-                      {partner.email && (
-                        <div className="flex items-center gap-1.5">
-                          <Mail className="w-3 h-3 text-slate-400" /> {partner.email}
+                      {(primaryContact?.email || partner.email) && (
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />{' '}
+                          {primaryContact?.email || partner.email}
                         </div>
                       )}
                     </div>
@@ -299,8 +349,12 @@ export function PartnersPortalView({
                           {visibleLands.slice(0, 4).map((l) => (
                             <button
                               key={l.id}
-                              onClick={() => onSelectLand(l)}
-                              className="w-full text-left p-1.5 rounded bg-slate-50 hover:bg-indigo-50 text-[11px] text-slate-700 hover:text-indigo-700 font-medium truncate block transition-colors"
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectLand(l)
+                              }}
+                              className="w-full text-left p-1.5 rounded bg-slate-50 hover:bg-indigo-50 text-[11px] text-slate-700 hover:text-indigo-700 font-medium truncate block transition-colors cursor-pointer"
                             >
                               {l.code} • {l.name}
                             </button>
@@ -317,12 +371,18 @@ export function PartnersPortalView({
                 </div>
 
                 {/* Botão de Gestão do Parceiro */}
-                <div className="p-3 pt-0 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+                <div
+                  className="p-3 pt-0 border-t border-slate-100 bg-slate-50/50 flex justify-end"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => onEditPartner(partner)}
-                    className="text-xs h-7 text-indigo-700 hover:text-indigo-800 hover:bg-indigo-50 gap-1.5 font-medium"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onEditPartner(partner)
+                    }}
+                    className="text-xs h-7 text-indigo-700 hover:text-indigo-800 hover:bg-indigo-50 gap-1.5 font-medium cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                     Gerenciar Acesso & Ficha

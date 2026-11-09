@@ -1,5 +1,11 @@
 import React, { useState } from 'react'
-import type { PartnerRecord, Stage, Land, PartnerActionPermission } from '@/types/crm'
+import type {
+  PartnerRecord,
+  Stage,
+  Land,
+  PartnerActionPermission,
+  PartnerContactItem,
+} from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
 import { partnersService, settingsService } from '@/services/crmService'
 import { useToast } from '@/hooks/use-toast'
@@ -8,7 +14,7 @@ import {
   PartnerProfileSection,
   DEFAULT_PRODUCT_OPTIONS,
 } from '@/components/partners/PartnerProfileSection'
-import { MapPin } from 'lucide-react'
+import { MapPin, Plus, UserX, UserCheck } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -44,6 +50,7 @@ import {
   Eye,
   Loader2,
   Trash2,
+  Users,
 } from 'lucide-react'
 
 interface PartnerModalProps {
@@ -75,7 +82,8 @@ export function PartnerModal({
   lands,
 }: PartnerModalProps) {
   const { toast } = useToast()
-  const { canEdit: canEditProfile } = useAuth()
+  const { role, canEdit: canEditProfile } = useAuth()
+  const canManageAccess = role === 'admin' || role === 'gestor'
   const isEditing = Boolean(partner?.id)
 
   const [activeTab, setActiveTab] = useState<'info' | 'permissions' | 'access'>('info')
@@ -84,10 +92,8 @@ export function PartnerModal({
   // Dados Cadastrais
   const [name, setName] = useState('')
   const [partnerType, setPartnerType] = useState(PARTNER_TYPES[0])
-  const [contactName, setContactName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [whatsapp, setWhatsapp] = useState('')
-  const [email, setEmail] = useState('')
+  // Múltiplos Contatos
+  const [contacts, setContacts] = useState<PartnerContactItem[]>([])
   const [notes, setNotes] = useState('')
   const [isActive, setIsActive] = useState(true)
 
@@ -137,10 +143,41 @@ export function PartnerModal({
       if (partner) {
         setName(partner.name || '')
         setPartnerType(partner.partner_type || PARTNER_TYPES[0])
-        setContactName(partner.contact_name || '')
-        setPhone(partner.phone || '')
-        setWhatsapp(partner.whatsapp || '')
-        setEmail(partner.email || '')
+
+        // Parse dos contatos (contacts_data) ou fallback para contact_name/phone/email
+        const parsedContacts = safeJsonParse<PartnerContactItem[]>(partner.contacts_data, [])
+        if (Array.isArray(parsedContacts) && parsedContacts.length > 0) {
+          setContacts(
+            parsedContacts.map((c, i) => ({
+              id: c.id || `c_${Date.now()}_${i}`,
+              name: c.name || '',
+              phone: c.phone || '',
+              email: c.email || '',
+              role: c.role || '',
+            })),
+          )
+        } else if (partner.contact_name || partner.phone || partner.email || partner.whatsapp) {
+          setContacts([
+            {
+              id: `c_legacy_${partner.id}`,
+              name: partner.contact_name || '',
+              phone: partner.phone || partner.whatsapp || '',
+              email: partner.email || '',
+              role: '',
+            },
+          ])
+        } else {
+          setContacts([
+            {
+              id: `c_${Date.now()}_0`,
+              name: '',
+              phone: '',
+              email: '',
+              role: '',
+            },
+          ])
+        }
+
         setNotes(partner.notes || '')
         setIsActive(partner.is_active !== false)
         setDefaultPermission(partner.default_permission || 'view')
@@ -170,10 +207,15 @@ export function PartnerModal({
         // Novo cadastro
         setName('')
         setPartnerType(PARTNER_TYPES[0])
-        setContactName('')
-        setPhone('')
-        setWhatsapp('')
-        setEmail('')
+        setContacts([
+          {
+            id: `c_${Date.now()}_0`,
+            name: '',
+            phone: '',
+            email: '',
+            role: '',
+          },
+        ])
         setNotes('')
         setIsActive(true)
         setDefaultPermission('view')
@@ -191,6 +233,49 @@ export function PartnerModal({
       setLandSearchQuery('')
     }
   }, [isOpen, partner])
+
+  // Helpers de múltiplos contatos
+  const handleAddContact = () => {
+    setContacts((prev) => [
+      ...prev,
+      {
+        id: `c_${Date.now()}_${prev.length}`,
+        name: '',
+        phone: '',
+        email: '',
+        role: '',
+      },
+    ])
+  }
+
+  const handleUpdateContact = (
+    index: number,
+    field: keyof Omit<PartnerContactItem, 'id'>,
+    value: string,
+  ) => {
+    setContacts((prev) => {
+      const next = [...prev]
+      if (!next[index]) return prev
+      next[index] = { ...next[index], [field]: value }
+
+      // Se for o primeiro contato e estiver mudando o email, sincroniza com loginEmail se loginEmail estava vazio ou igual ao anterior
+      if (index === 0 && field === 'email' && !loginEmail) {
+        setLoginEmail(value)
+      }
+
+      return next
+    })
+  }
+
+  const handleRemoveContact = (index: number) => {
+    setContacts((prev) => {
+      if (prev.length <= 1) {
+        // Se remover o único, limpa os campos em vez de deixar vazio
+        return [{ id: `c_${Date.now()}_0`, name: '', phone: '', email: '', role: '' }]
+      }
+      return prev.filter((_, i) => i !== index)
+    })
+  }
 
   // Lógica de toggle de etapa (atalho opcional de lote)
   // Ao marcar uma etapa, sincroniza adicionando os terrenos daquela etapa na seleção individual.
@@ -275,13 +360,33 @@ export function PartnerModal({
 
     setIsSubmitting(true)
     try {
+      // Filtrar contatos não totalmente vazios
+      const cleanContacts = contacts
+        .map((c) => ({
+          id: c.id,
+          name: c.name.trim(),
+          phone: (c.phone || '').trim(),
+          email: (c.email || '').trim().toLowerCase(),
+          role: (c.role || '').trim(),
+        }))
+        .filter((c) => c.name || c.phone || c.email || c.role)
+
+      const primaryContact = cleanContacts[0] || {
+        id: 'c_default',
+        name: '',
+        phone: '',
+        email: '',
+        role: '',
+      }
+
       const payload: Partial<PartnerRecord> = {
         name: name.trim(),
         partner_type: partnerType,
-        contact_name: contactName.trim(),
-        phone: phone.trim(),
-        whatsapp: whatsapp.trim() || phone.trim(),
-        email: email.trim().toLowerCase(),
+        contact_name: primaryContact.name,
+        phone: primaryContact.phone,
+        whatsapp: primaryContact.phone,
+        email: primaryContact.email,
+        contacts_data: cleanContacts,
         notes: notes.trim(),
         is_active: isActive,
         default_permission: defaultPermission,
@@ -336,8 +441,19 @@ export function PartnerModal({
     }
   }
 
-  // Criar ou resetar credenciais de acesso
-  const handleManageCredentials = async (action: 'create' | 'reset_password') => {
+  // Criar, resetar, desativar ou reativar credenciais de acesso
+  const handleManageCredentials = async (
+    action: 'create' | 'reset_password' | 'deactivate' | 'reactivate',
+  ) => {
+    if (!canManageAccess) {
+      toast({
+        variant: 'destructive',
+        title: 'Permissão insuficiente',
+        description: 'Apenas Administradores e Gestores podem gerenciar logins e níveis de acesso.',
+      })
+      return
+    }
+
     if (!partner?.id) {
       toast({
         variant: 'destructive',
@@ -350,7 +466,10 @@ export function PartnerModal({
       toast({ variant: 'destructive', title: 'Informe o e-mail de acesso' })
       return
     }
-    if (!loginPassword || loginPassword.length < 8) {
+    if (
+      (action === 'create' || action === 'reset_password') &&
+      (!loginPassword || loginPassword.length < 8)
+    ) {
       toast({
         variant: 'destructive',
         title: 'A senha deve ter no mínimo 8 caracteres',
@@ -366,11 +485,16 @@ export function PartnerModal({
         password: loginPassword,
         action,
       })
+
+      const messages: Record<string, string> = {
+        create: 'Acesso de login criado com sucesso!',
+        reset_password: 'Senha redefinida com sucesso!',
+        deactivate: 'Login do parceiro desativado.',
+        reactivate: 'Login do parceiro reativado com sucesso!',
+      }
+
       toast({
-        title:
-          action === 'create'
-            ? 'Acesso de login criado com sucesso!'
-            : 'Senha redefinida com sucesso!',
+        title: messages[action] || 'Acesso atualizado com sucesso!',
       })
       setLoginPassword('')
       await onSaved()
@@ -487,7 +611,7 @@ export function PartnerModal({
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-2">
                   <Label className="text-xs font-medium text-slate-700">Tipo de Parceria</Label>
                   <Select value={partnerType} onValueChange={setPartnerType}>
                     <SelectTrigger className="h-9 text-xs bg-white">
@@ -503,50 +627,110 @@ export function PartnerModal({
                   </Select>
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-slate-700">
-                    Nome do Contato Principal
-                  </Label>
-                  <Input
-                    placeholder="Ex: Eng. Paulo Roberto"
-                    value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
+                {/* MÚLTIPLOS CONTATOS */}
+                <div className="sm:col-span-2 space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-200">
+                    <div className="flex items-center gap-1.5">
+                      <Users className="w-4 h-4 text-indigo-600" />
+                      <Label className="text-xs font-bold text-slate-900">
+                        Contatos do Parceiro ({contacts.length})
+                      </Label>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleAddContact}
+                      className="h-7 text-[11px] gap-1 px-2.5 border-dashed border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <Plus className="w-3 h-3" /> Adicionar contato
+                    </Button>
+                  </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-slate-700">Telefone</Label>
-                  <Input
-                    placeholder="(00) 0000-0000"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
+                  <div className="space-y-3">
+                    {contacts.map((contact, idx) => (
+                      <div
+                        key={contact.id}
+                        className="p-3 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2 relative"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-slate-700">
+                              {idx === 0 ? '★ Contato Principal' : `Contato ${idx + 1}`}
+                            </span>
+                            {idx === 0 && (
+                              <span className="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+                                Exibido no card
+                              </span>
+                            )}
+                          </div>
+                          {contacts.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemoveContact(idx)}
+                              className="h-6 w-6 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded"
+                              title="Remover este contato"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-slate-700">WhatsApp</Label>
-                  <Input
-                    placeholder="(00) 90000-0000"
-                    value={whatsapp}
-                    onChange={(e) => setWhatsapp(e.target.value)}
-                    className="h-9 text-xs"
-                  />
-                </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-[11px] text-slate-600 mb-0.5 block">
+                              Nome *
+                            </Label>
+                            <Input
+                              placeholder="Nome completo"
+                              value={contact.name}
+                              onChange={(e) => handleUpdateContact(idx, 'name', e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
 
-                <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-xs font-medium text-slate-700">E-mail Comercial</Label>
-                  <Input
-                    type="email"
-                    placeholder="contato@empresa.com.br"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value)
-                      if (!loginEmail) setLoginEmail(e.target.value)
-                    }}
-                    className="h-9 text-xs"
-                  />
+                          <div>
+                            <Label className="text-[11px] text-slate-600 mb-0.5 block">
+                              Cargo / Função (opcional)
+                            </Label>
+                            <Input
+                              placeholder="Ex: Novos Negócios, Diretor"
+                              value={contact.role || ''}
+                              onChange={(e) => handleUpdateContact(idx, 'role', e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
+
+                          <div>
+                            <Label className="text-[11px] text-slate-600 mb-0.5 block">
+                              Telefone / WhatsApp
+                            </Label>
+                            <Input
+                              placeholder="(00) 90000-0000"
+                              value={contact.phone || ''}
+                              onChange={(e) => handleUpdateContact(idx, 'phone', e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
+
+                          <div>
+                            <Label className="text-[11px] text-slate-600 mb-0.5 block">
+                              E-mail
+                            </Label>
+                            <Input
+                              type="email"
+                              placeholder="contato@empresa.com.br"
+                              value={contact.email || ''}
+                              onChange={(e) => handleUpdateContact(idx, 'email', e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
@@ -860,16 +1044,37 @@ export function PartnerModal({
 
             {/* ABA 3: ACESSO & LOGIN PRÓPRIO */}
             <TabsContent value="access" className="mt-0 space-y-4">
-              <div className="p-4 bg-amber-50/50 border border-amber-200/80 rounded-xl space-y-3">
-                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-                  <KeyRound className="w-4 h-4 text-amber-600" />
-                  <span>Acesso por E-mail e Senha no Sistema</span>
+              {!canManageAccess && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+                  <strong>Aviso:</strong> Apenas Administradores e Gestores têm permissão para criar
+                  logins e alterar níveis de acesso.
                 </div>
-                <p className="text-xs text-amber-800 leading-relaxed">
-                  O parceiro usará estas credenciais na mesma tela de login do Terreno Conectado. Ao
-                  entrar, ele verá <strong>apenas</strong> a carteira liberada na aba Permissões,
-                  sem acesso a Dashboard, Proprietários, Documentos sensíveis de terceiros ou
-                  Configurações.
+              )}
+
+              {/* Status do Login do Parceiro */}
+              <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
+                    <KeyRound className="w-4 h-4 text-amber-600" />
+                    <span>Status do Login de Acesso</span>
+                  </div>
+                  <div>
+                    {partner?.has_login ? (
+                      <span className="font-semibold text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 inline-flex items-center gap-1">
+                        <Check className="w-3 h-3 text-emerald-600" /> Ativo
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
+                        Sem login
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  O parceiro usará estas credenciais na tela de login do Terreno Conectado com papel{' '}
+                  <code>parceiro</code>. Ao autenticar, ele acessa exclusivamente o Portal de
+                  Parceiros com os terrenos e permissões definidos na aba Permissões.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -882,8 +1087,12 @@ export function PartnerModal({
                       placeholder="usuario@parceiro.com.br"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
+                      disabled={!canManageAccess}
                       className="h-9 text-xs bg-white"
                     />
+                    <p className="text-[10px] text-slate-400">
+                      Pré-preenchido automaticamente com o e-mail do contato principal.
+                    </p>
                   </div>
 
                   <div className="space-y-1">
@@ -897,52 +1106,170 @@ export function PartnerModal({
                       placeholder="••••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
+                      disabled={!canManageAccess}
                       className="h-9 text-xs bg-white"
                     />
+                    <p className="text-[10px] text-slate-400">
+                      {partner?.has_login
+                        ? 'Preencha apenas para alterar a senha atual.'
+                        : 'Defina a senha inicial que o Admin repassará ao parceiro.'}
+                    </p>
                   </div>
                 </div>
 
-                {isEditing ? (
-                  <div className="flex items-center justify-between pt-2 border-t border-amber-200/60">
-                    <span className="text-xs text-slate-600">
-                      Status do login:{' '}
+                {isEditing && canManageAccess && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <div className="text-xs text-slate-600">
+                      {partner.has_login && partner.login_email && (
+                        <span>
+                          Conta vinculada: <strong>{partner.login_email}</strong>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
                       {partner.has_login ? (
-                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          Acesso Ativo ({partner.login_email})
-                        </span>
-                      ) : (
-                        <span className="font-semibold text-amber-700">
-                          Nenhum login criado ainda
-                        </span>
-                      )}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() =>
-                        handleManageCredentials(partner.has_login ? 'reset_password' : 'create')
-                      }
-                      disabled={isSavingUser}
-                      className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium"
-                    >
-                      {isSavingUser ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                          Salvando acesso...
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleManageCredentials('deactivate')}
+                            disabled={isSavingUser}
+                            className="text-xs h-8 text-red-600 border-red-200 hover:bg-red-50 gap-1.5"
+                          >
+                            <UserX className="w-3.5 h-3.5" />
+                            Desativar Login
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleManageCredentials('reset_password')}
+                            disabled={isSavingUser || !loginPassword}
+                            className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
+                          >
+                            {isSavingUser ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                Atualizando...
+                              </>
+                            ) : (
+                              'Redefinir Senha'
+                            )}
+                          </Button>
                         </>
-                      ) : partner.has_login ? (
-                        'Redefinir Senha'
+                      ) : partner.user_id ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleManageCredentials('reactivate')}
+                            disabled={isSavingUser}
+                            className="text-xs h-8 text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1.5"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            Reativar Login
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleManageCredentials('create')}
+                            disabled={isSavingUser || !loginPassword}
+                            className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
+                          >
+                            Criar Novo Login
+                          </Button>
+                        </>
                       ) : (
-                        'Criar Login do Parceiro'
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleManageCredentials('create')}
+                          disabled={isSavingUser || !loginEmail || !loginPassword}
+                          className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white font-medium gap-1.5"
+                        >
+                          {isSavingUser ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Criando login...
+                            </>
+                          ) : (
+                            'Criar Login do Parceiro'
+                          )}
+                        </Button>
                       )}
-                    </Button>
+                    </div>
                   </div>
-                ) : (
+                )}
+
+                {!isEditing && (
                   <p className="text-[11px] text-slate-500 italic pt-1">
                     * Ao salvar este novo parceiro com e-mail e senha informados, a conta de acesso
-                    será criada automaticamente.
+                    será criada automaticamente vinculada ao parceiro.
                   </p>
                 )}
+              </div>
+
+              {/* Níveis de Acesso e O que o Parceiro Vê */}
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
+                  <Shield className="w-4 h-4 text-blue-600" />
+                  <span>Níveis de Acesso e Visibilidade ao Logar</span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Defina o que o parceiro pode visualizar e fazer no Portal de Parceiros quando
+                  estiver autenticado.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-800 block">
+                      Permissão Geral Padrão
+                    </span>
+                    <Select
+                      value={defaultPermission}
+                      onValueChange={(v) => setDefaultPermission(v as PartnerActionPermission)}
+                      disabled={!canManageAccess}
+                    >
+                      <SelectTrigger className="h-8 text-xs bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="view">Somente Consultar (visualizar)</SelectItem>
+                        <SelectItem value="comment">Consultar e Comentar</SelectItem>
+                        <SelectItem value="attach">Consultar, Comentar e Anexar</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-slate-400">
+                      Nível de interação padrão para os terrenos liberados.
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-800 block">
+                      Terrenos Liberados à Visualização
+                    </span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600">Total liberado:</span>
+                      <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200">
+                        {selectedLandIds.length} terreno(s)
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span>Etapas em lote:</span>
+                      <span>{selectedStageIds.length} etapa(s)</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => setActiveTab('permissions')}
+                      className="p-0 h-auto text-xs text-indigo-600 hover:text-indigo-800"
+                    >
+                      Gerenciar terrenos específicos na aba Permissões →
+                    </Button>
+                  </div>
+                </div>
               </div>
             </TabsContent>
           </div>

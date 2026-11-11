@@ -131,6 +131,22 @@
 }
 
 @layer utilities {
+  /* Scrollbar horizontal discreta para barras de abas que rolam de lado */
+  .scrollbar-thin-discreet {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(28, 28, 28, 0.18) transparent;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar {
+    height: 4px;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar-thumb {
+    background-color: rgba(28, 28, 28, 0.18);
+    border-radius: 4px;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   .bg-brand-papel {
     background-color: #d6cfc0;
   }

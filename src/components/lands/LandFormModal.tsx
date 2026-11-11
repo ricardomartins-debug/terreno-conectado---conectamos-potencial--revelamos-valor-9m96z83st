@@ -553,54 +553,54 @@ export function LandFormModal({
             onValueChange={setActiveTab}
             className="flex-1 flex flex-col overflow-hidden"
           >
-            {/* Abas horizontais com ícones */}
-            <div className="px-4 border-b border-slate-200 bg-slate-50/50 overflow-x-auto">
-              <TabsList className="bg-transparent h-11 p-0 gap-1 justify-start">
+            {/* Abas horizontais com ícones: barra de altura fixa, sem wrap; em telas estreitas rola de lado dentro dela mesma */}
+            <div className="shrink-0 w-full overflow-x-auto scrollbar-thin-discreet px-4 border-b border-slate-200 bg-slate-50/50">
+              <TabsList className="bg-transparent h-11 p-0 gap-1 justify-start w-max flex-nowrap">
                 <TabsTrigger
                   value="identification"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <MapPin className="w-3.5 h-3.5" /> A. Localização
                 </TabsTrigger>
                 <TabsTrigger
                   value="area"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <Building2 className="w-3.5 h-3.5" /> B. Área
                 </TabsTrigger>
                 <TabsTrigger
                   value="financial"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <DollarSign className="w-3.5 h-3.5" /> C. Financeiro
                 </TabsTrigger>
                 <TabsTrigger
                   value="owners"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <Users className="w-3.5 h-3.5" /> D. Proprietários ({owners.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="partners"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <Handshake className="w-3.5 h-3.5" /> E. Parceiros
                 </TabsTrigger>
                 <TabsTrigger
                   value="zoning"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <Compass className="w-3.5 h-3.5" /> F. Zoneamento
                 </TabsTrigger>
                 <TabsTrigger
                   value="products"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <Tag className="w-3.5 h-3.5" /> G. Produto/Faixa
                 </TabsTrigger>
                 <TabsTrigger
                   value="notes"
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
+                  className="shrink-0 whitespace-nowrap data-[state=active]:bg-white data-[state=active]:shadow-2xs text-xs font-medium gap-1.5 h-9"
                 >
                   <FileText className="w-3.5 h-3.5" /> H. Observações
                 </TabsTrigger>

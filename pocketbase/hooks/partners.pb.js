@@ -546,10 +546,9 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   }
 
   // Assinatura
-  const senderName = auth.getString('name') || 'SOMA Inteligência Imobiliária'
+  const senderName = auth.getString('name') || 'Terreno Conectado'
   const senderEmail = auth.getString('email') || ''
-  const defaultSignature =
-    senderName + '<br><strong>Terreno Conectado — by SOMA Inteligência Imobiliária</strong>'
+  const defaultSignature = senderName + '<br><strong>Terreno Conectado</strong>'
   const signatureHtml = customSignature ? customSignature.replace(/\n/g, '<br>') : defaultSignature
 
   // Gerar HTML Corporativo Terreno Conectado
@@ -575,7 +574,7 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   html += '<tr>'
   html += '<td>'
   html +=
-    '<span style="color: #c2571f; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Terreno Conectado • by SOMA Inteligência Imobiliária</span>'
+    '<span style="color: #c2571f; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Terreno Conectado • Conectamos potencial. Revelamos valor</span>'
   html +=
     '<h1 style="color: #ffffff; font-size: 22px; font-weight: 700; margin: 4px 0 0 0; line-height: 1.2;">Apresentação de Terreno</h1>'
   html += '</td>'
@@ -674,7 +673,7 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
   // Footer Corporativo
   html +=
     '<tr><td style="background-color: #f4f1ec; padding: 18px 32px; border-top: 1px solid #e0ddd6; text-align: center; font-size: 11px; color: #8a877f;">'
-  html += '<p style="margin: 0;">Terreno Conectado — by SOMA Inteligência Imobiliária</p>'
+  html += '<p style="margin: 0;">Terreno Conectado — Conectamos potencial. Revelamos valor</p>'
   html +=
     '<p style="margin: 4px 0 0 0;">Este e-mail corporativo foi gerado e enviado diretamente pela plataforma interna de CRM.</p>'
   html += '</td></tr>'

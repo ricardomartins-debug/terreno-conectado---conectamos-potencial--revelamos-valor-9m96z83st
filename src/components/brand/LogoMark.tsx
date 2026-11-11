@@ -10,7 +10,7 @@ interface LogoMarkProps {
 }
 
 /**
- * Marca "Terreno Conectado" (by SOMA): quadrado delimitado por linhas finas,
+ * Marca "Terreno Conectado": quadrado delimitado por linhas finas,
  * dividido por uma linha vertical, com uma linha horizontal que se estende
  * para fora e termina num ponto terracota sólido (#B4552D).
  */
@@ -38,7 +38,10 @@ export function LogoMark({
   )
 }
 
-/** Logo completa: marca + tipografia espaçada + assinatura "by SOMA". */
+/** Slogan oficial da marca, exibido junto ao wordmark em usos institucionais. */
+export const BRAND_SLOGAN = 'Conectamos potencial. Revelamos valor'
+
+/** Logo completa: marca + tipografia espaçada + slogan. */
 export function LogoLockup({
   className,
   compact = false,
@@ -74,7 +77,7 @@ export function LogoLockup({
               inverse ? 'text-brand-papel/70' : 'text-brand-grafite/60',
             )}
           >
-            by SOMA Inteligência Imobiliária
+            {BRAND_SLOGAN}
           </span>
         ) : null}
       </div>

@@ -186,7 +186,7 @@ export function AppSidebar({
               Terreno Conectado
             </span>
             <span className="block text-[8px] text-neutral-400 tracking-wide font-medium">
-              by SOMA Inteligência Imobiliária
+              Conectamos potencial. Revelamos valor
             </span>
           </div>
         </div>
@@ -231,7 +231,7 @@ export function AppSidebar({
                 Conectado
               </h1>
               <p className="mt-1 text-[9px] text-neutral-400 tracking-wide font-medium">
-                by SOMA Inteligência Imobiliária
+                Conectamos potencial. Revelamos valor
               </p>
             </div>
           </div>

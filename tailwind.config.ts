@@ -5,7 +5,7 @@ import typographyPlugin from '@tailwindcss/typography'
 import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
 
 /* ============================================================
-   Terreno Conectado (by SOMA Inteligência Imobiliária)
+   Terreno Conectado
    Paleta oficial da marca:
    - Fundo geral: #D6CFC0 (bege escuro)
    - Cards e superfícies: #E5E0D5 (destaque sobre o fundo)

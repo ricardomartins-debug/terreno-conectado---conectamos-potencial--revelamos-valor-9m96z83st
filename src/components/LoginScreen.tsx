@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { LogoMark } from '@/components/brand/LogoMark'
+import { LogoMark, BRAND_SLOGAN } from '@/components/brand/LogoMark'
 import { Lock, Mail, Loader2, ShieldCheck } from 'lucide-react'
 
 export function LoginScreen() {
@@ -51,7 +51,7 @@ export function LoginScreen() {
             Conectado
           </h1>
           <p className="text-xs text-brand-grafite-muted mt-2 tracking-wide font-medium">
-            by SOMA Inteligência Imobiliária
+            {BRAND_SLOGAN}
           </p>
         </div>
 
@@ -81,7 +81,7 @@ export function LoginScreen() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="seu.email@somainteligencia.com.br"
+                    placeholder="seu.email@empresa.com.br"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-9 bg-white/90 border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
@@ -157,8 +157,7 @@ export function LoginScreen() {
         </Card>
 
         <p className="text-center text-xs text-brand-grafite-muted/80 mt-6">
-          &copy; {new Date().getFullYear()} SOMA Inteligência Imobiliária. Todos os direitos
-          reservados.
+          &copy; {new Date().getFullYear()} Terreno Conectado. Todos os direitos reservados.
         </p>
       </div>
     </div>

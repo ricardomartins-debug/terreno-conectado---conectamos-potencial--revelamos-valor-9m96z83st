@@ -625,7 +625,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                         </Label>
                         <div className="flex gap-2">
                           <Input
-                            placeholder="contato@somainteligencia.com.br"
+                            placeholder="contato@empresa.com.br"
                             value={bccInput}
                             onChange={(e) => setBccInput(e.target.value)}
                             onKeyDown={(e) => {
@@ -864,8 +864,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     <div className="grid grid-cols-4 gap-2">
                       <span className="font-semibold text-slate-500">Remetente:</span>
                       <span className="col-span-3 text-slate-700">
-                        {user?.name || 'SOMA Inteligência Imobiliária'} ({user?.email}) via Gmail
-                        Pessoal
+                        {user?.name || 'Terreno Conectado'} ({user?.email}) via Gmail Pessoal
                       </span>
                     </div>
                     <div className="grid grid-cols-4 gap-2">
@@ -883,7 +882,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     {/* Header */}
                     <div className="bg-brand-grafite text-white p-5">
                       <span className="text-[10px] uppercase font-bold tracking-wider text-brand-terracota">
-                        Terreno Conectado • by SOMA Inteligência Imobiliária
+                        Terreno Conectado • Conectamos potencial. Revelamos valor
                       </span>
                       <h2 className="text-lg font-bold mt-1 text-white">Apresentação de Terreno</h2>
                     </div>
@@ -895,7 +894,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
 
                       <p className="text-slate-600">
                         Apresentamos a seguir o resumo executivo e os dados consolidados do terreno{' '}
-                        <strong>{land?.name}</strong> sob gestão da SOMA Inteligência Imobiliária.
+                        <strong>{land?.name}</strong> sob gestão da Terreno Conectado.
                       </p>
 
                       {complementaryMessage && (
@@ -1000,10 +999,10 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                       <div className="pt-3 border-t text-xs text-slate-600">
                         <p className="text-slate-500 mb-1">Atenciosamente,</p>
                         <p className="font-semibold text-slate-900">
-                          {user?.name || 'SOMA Inteligência Imobiliária'}
+                          {user?.name || 'Terreno Conectado'}
                         </p>
                         <p className="text-slate-600">
-                          Terreno Conectado — by SOMA Inteligência Imobiliária
+                          Terreno Conectado — Conectamos potencial. Revelamos valor
                         </p>
                       </div>
                     </div>

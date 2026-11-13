@@ -53,6 +53,7 @@ import {
 } from '@/services/developmentService'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
+import { buildDragNoteHtml, saveDevelopmentPosition, type DragStateNote } from './devMarkerDrag'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
 import '@/styles/mapTheme.css'
@@ -120,6 +121,54 @@ export function MapView({
   const [marketTables, setMarketTables] = useState<DevelopmentSalesTable[]>([])
   const [showDevelopments, setShowDevelopments] = useState(true)
   const [selectedDevCategory, setSelectedDevCategory] = useState<string>('all')
+
+  // ---- Arraste do alfinete de empreendimento (correção de posição) ----
+  // Só Admin/Gestor/Colaborador (não parceiro) podem arrastar e salvar.
+  const canDragDevPins = canDraw
+  const [devDragNote, setDevDragNote] = useState<DragStateNote | null>(null)
+  const devDragSaveRef = useRef<(() => void) | null>(null)
+  const devDragCancelRef = useRef<(() => void) | null>(null)
+
+  const clearDevDragCursor = useCallback(() => {
+    const map = mapRef.current as any as L.Map | null
+    if (!map) return
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+      Lm.DomEvent.removeClass(map.getContainer(), 'dev-pin-dragging')
+    })
+  }, [])
+
+  // Confirma e persiste a posição arrastada (lat/lng do empreendimento — a
+  // correção vale para todos os usuários e sobrevive ao recarregamento).
+  const commitDevDrag = useCallback(
+    async (devId: string, lat: number, lng: number) => {
+      setDevDragNote((prev) => (prev ? { ...prev, saving: true, error: null } : prev))
+      try {
+        await saveDevelopmentPosition(devId, lat, lng)
+        setMarketDevelopments((prev) => prev.map((d) => (d.id === devId ? { ...d, lat, lng } : d)))
+        setDevDragNote(null)
+      } catch (err) {
+        console.error('Falha ao salvar a posição do empreendimento:', err)
+        setDevDragNote((prev) =>
+          prev ? { ...prev, saving: false, error: 'Falha ao salvar. Tente novamente.' } : prev,
+        )
+      } finally {
+        clearDevDragCursor()
+      }
+    },
+    [clearDevDragCursor],
+  )
+
+  // Desfaz o arraste: o pin volta ao ponto salvo no banco e a nota some.
+  const cancelDevDrag = useCallback(
+    (devId: string, origLat: number, origLng: number) => {
+      const marker = devMarkersRef.current.get(devId)
+      if (marker) marker.setLatLng([origLat, origLng])
+      setDevDragNote(null)
+      clearDevDragCursor()
+    },
+    [clearDevDragCursor],
+  )
 
   const onSelectLandRef = useRef(onSelectLand)
   onSelectLandRef.current = onSelectLand
@@ -850,7 +899,48 @@ export function MapView({
           `,
         })
 
-        const marker = Lm.marker([dev.lat, dev.lng], { icon: devIcon })
+        const marker = Lm.marker([dev.lat, dev.lng], {
+          icon: devIcon,
+          draggable: canDragDevPins,
+          autoPan: true,
+        })
+
+        // Arraste do alfinete (Admin/Gestor/Colaborador): feedback com
+        // coordenadas + Salvar/Cancelar; nada muda até confirmar.
+        if (canDragDevPins) {
+          const origLat = dev.lat as number
+          const origLng = dev.lng as number
+          marker.on('dragstart', () => {
+            marker.closePopup()
+          })
+          marker.on('drag', () => {
+            const p = marker.getLatLng()
+            setDevDragNote({
+              devId: dev.id,
+              devName: dev.name,
+              lat: p.lat,
+              lng: p.lng,
+              saving: false,
+              error: null,
+            })
+          })
+          marker.on('dragend', () => {
+            const p = marker.getLatLng()
+            setDevDragNote({
+              devId: dev.id,
+              devName: dev.name,
+              lat: p.lat,
+              lng: p.lng,
+              saving: false,
+              error: null,
+            })
+          })
+          devDragSaveRef.current = () => {
+            const p = marker.getLatLng()
+            void commitDevDrag(dev.id, p.lat, p.lng)
+          }
+          devDragCancelRef.current = () => cancelDevDrag(dev.id, origLat, origLng)
+        }
 
         const stageLabelMap: Record<string, string> = {
           futuro_lancamento: 'Futuro Lançamento',
@@ -1025,8 +1115,12 @@ export function MapView({
     showDevelopments,
     selectedDevCategory,
     devCategoriesMap,
+    devPriceSummaryMap,
     mapReady,
     onSelectDevelopment,
+    canDragDevPins,
+    commitDevDrag,
+    cancelDevDrag,
   ])
 
   // Centraliza o mapa em um empreendimento específico
@@ -1329,6 +1423,27 @@ export function MapView({
           }}
         />
       </div>
+
+      {/* ---- Feedback do arraste do alfinete de empreendimento ---- */}
+      {devDragNote && (
+        <div
+          className={cn(
+            'absolute top-14 z-[1100] transition-[left] duration-200',
+            sidebarOpen ? 'md:left-[356px]' : 'left-3',
+          )}
+        >
+          <div
+            ref={(node) => {
+              if (!node) return
+              const save = node.querySelector<HTMLButtonElement>('[data-drag-action="save"]')
+              const cancel = node.querySelector<HTMLButtonElement>('[data-drag-action="cancel"]')
+              if (save) save.onclick = () => devDragSaveRef.current?.()
+              if (cancel) cancel.onclick = () => devDragCancelRef.current?.()
+            }}
+            dangerouslySetInnerHTML={{ __html: buildDragNoteHtml(devDragNote) }}
+          />
+        </div>
+      )}
 
       {/* ---- Mensagens de importação/erros (toast claro) ---- */}
       {importMsg && (

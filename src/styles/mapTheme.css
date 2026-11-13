@@ -193,3 +193,12 @@
 .land-map-popup a.leaflet-popup-close-button:hover {
   color: #b4552d;
 }
+
+/* Arraste do alfinete de empreendimento: cursor de "pegar" durante o drag */
+.dev-marker-icon {
+  cursor: grab;
+}
+.map-shell.dev-pin-dragging,
+.map-shell.dev-pin-dragging .dev-marker-icon {
+  cursor: grabbing;
+}

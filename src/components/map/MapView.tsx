@@ -53,7 +53,17 @@ import {
 } from '@/services/developmentService'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
-import { buildDragNoteHtml, saveDevelopmentPosition, type DragStateNote } from './devMarkerDrag'
+import { saveDevelopmentPosition, type DragConfirmState } from './devMarkerDrag'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { MapPin } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
 import '@/styles/mapTheme.css'
@@ -124,51 +134,37 @@ export function MapView({
 
   // ---- Arraste do alfinete de empreendimento (correção de posição) ----
   // Só Admin/Gestor/Colaborador (não parceiro) podem arrastar e salvar.
+  // Ao soltar, abre o diálogo "Confirmar alteração" (Sim salva, Não devolve
+  // o pin à origem); enquanto o diálogo está aberto o pin fica parado onde
+  // foi solto.
   const canDragDevPins = canDraw
-  const [devDragNote, setDevDragNote] = useState<DragStateNote | null>(null)
-  const devDragSaveRef = useRef<(() => void) | null>(null)
-  const devDragCancelRef = useRef<(() => void) | null>(null)
-
-  const clearDevDragCursor = useCallback(() => {
-    const map = mapRef.current as any as L.Map | null
-    if (!map) return
-    void import('leaflet').then((Lmod) => {
-      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
-      Lm.DomEvent.removeClass(map.getContainer(), 'dev-pin-dragging')
-    })
-  }, [])
+  const [devDragConfirm, setDevDragConfirm] = useState<DragConfirmState | null>(null)
 
   // Confirma e persiste a posição arrastada (lat/lng do empreendimento — a
   // correção vale para todos os usuários e sobrevive ao recarregamento).
-  const commitDevDrag = useCallback(
-    async (devId: string, lat: number, lng: number) => {
-      setDevDragNote((prev) => (prev ? { ...prev, saving: true, error: null } : prev))
-      try {
-        await saveDevelopmentPosition(devId, lat, lng)
-        setMarketDevelopments((prev) => prev.map((d) => (d.id === devId ? { ...d, lat, lng } : d)))
-        setDevDragNote(null)
-      } catch (err) {
-        console.error('Falha ao salvar a posição do empreendimento:', err)
-        setDevDragNote((prev) =>
-          prev ? { ...prev, saving: false, error: 'Falha ao salvar. Tente novamente.' } : prev,
-        )
-      } finally {
-        clearDevDragCursor()
-      }
-    },
-    [clearDevDragCursor],
-  )
+  const commitDevDrag = useCallback(async (state: DragConfirmState) => {
+    setDevDragConfirm({ ...state, saving: true, error: null })
+    try {
+      await saveDevelopmentPosition(state.devId, state.lat, state.lng)
+      setMarketDevelopments((prev) =>
+        prev.map((d) => (d.id === state.devId ? { ...d, lat: state.lat, lng: state.lng } : d)),
+      )
+      setDevDragConfirm(null)
+    } catch (err) {
+      console.error('Falha ao salvar a posição do empreendimento:', err)
+      setDevDragConfirm((prev) =>
+        prev ? { ...prev, saving: false, error: 'Falha ao salvar. Tente novamente.' } : prev,
+      )
+    }
+  }, [])
 
-  // Desfaz o arraste: o pin volta ao ponto salvo no banco e a nota some.
-  const cancelDevDrag = useCallback(
-    (devId: string, origLat: number, origLng: number) => {
-      const marker = devMarkersRef.current.get(devId)
-      if (marker) marker.setLatLng([origLat, origLng])
-      setDevDragNote(null)
-      clearDevDragCursor()
-    },
-    [clearDevDragCursor],
-  )
+  // Desfaz o arraste: o pin volta imediatamente ao ponto salvo no banco e o
+  // diálogo fecha, sem nenhuma gravação.
+  const cancelDevDrag = useCallback((devId: string, origLat: number, origLng: number) => {
+    const marker = devMarkersRef.current.get(devId)
+    if (marker) marker.setLatLng([origLat, origLng])
+    setDevDragConfirm(null)
+  }, [])
 
   const onSelectLandRef = useRef(onSelectLand)
   onSelectLandRef.current = onSelectLand
@@ -905,41 +901,29 @@ export function MapView({
           autoPan: true,
         })
 
-        // Arraste do alfinete (Admin/Gestor/Colaborador): feedback com
-        // coordenadas + Salvar/Cancelar; nada muda até confirmar.
+        // Arraste do alfinete (Admin/Gestor/Colaborador): nada muda até
+        // confirmar no diálogo aberto ao soltar o pin.
         if (canDragDevPins) {
           const origLat = dev.lat as number
           const origLng = dev.lng as number
           marker.on('dragstart', () => {
             marker.closePopup()
           })
-          marker.on('drag', () => {
-            const p = marker.getLatLng()
-            setDevDragNote({
-              devId: dev.id,
-              devName: dev.name,
-              lat: p.lat,
-              lng: p.lng,
-              saving: false,
-              error: null,
-            })
-          })
+          // Ao soltar: abre o diálogo de confirmação com o nome e a nova
+          // posição; o pin permanece onde foi solto até o usuário decidir.
           marker.on('dragend', () => {
             const p = marker.getLatLng()
-            setDevDragNote({
+            setDevDragConfirm({
               devId: dev.id,
               devName: dev.name,
+              origLat,
+              origLng,
               lat: p.lat,
               lng: p.lng,
               saving: false,
               error: null,
             })
           })
-          devDragSaveRef.current = () => {
-            const p = marker.getLatLng()
-            void commitDevDrag(dev.id, p.lat, p.lng)
-          }
-          devDragCancelRef.current = () => cancelDevDrag(dev.id, origLat, origLng)
         }
 
         const stageLabelMap: Record<string, string> = {
@@ -1119,7 +1103,6 @@ export function MapView({
     mapReady,
     onSelectDevelopment,
     canDragDevPins,
-    commitDevDrag,
     cancelDevDrag,
   ])
 
@@ -1424,26 +1407,66 @@ export function MapView({
         />
       </div>
 
-      {/* ---- Feedback do arraste do alfinete de empreendimento ---- */}
-      {devDragNote && (
-        <div
-          className={cn(
-            'absolute top-14 z-[1100] transition-[left] duration-200',
-            sidebarOpen ? 'md:left-[356px]' : 'left-3',
+      {/* ---- Diálogo de confirmação do arraste do alfinete de empreendimento ---- */}
+      <Dialog
+        open={!!devDragConfirm}
+        onOpenChange={(open) => {
+          if (!open && devDragConfirm && !devDragConfirm.saving) {
+            cancelDevDrag(devDragConfirm.devId, devDragConfirm.origLat, devDragConfirm.origLng)
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[400px] bg-brand-papel-light border-brand-line text-brand-grafite z-[1300]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-brand-grafite">
+              Confirmar alteração
+            </DialogTitle>
+            <DialogDescription className="text-brand-grafite-muted">
+              {devDragConfirm?.saving ? (
+                'Salvando nova posição…'
+              ) : devDragConfirm?.error ? (
+                <span className="font-semibold text-red-600">{devDragConfirm.error}</span>
+              ) : (
+                'Deseja salvar a nova posição do alfinete no mapa?'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {devDragConfirm && (
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-brand-grafite">
+                <MapPin className="w-3.5 h-3.5 text-brand-terracota shrink-0" />
+                <span className="truncate">{devDragConfirm.devName}</span>
+              </div>
+              <div className="font-mono text-[11px] text-brand-terracota font-bold pl-5">
+                {devDragConfirm.lat.toFixed(6)}, {devDragConfirm.lng.toFixed(6)}
+              </div>
+            </div>
           )}
-        >
-          <div
-            ref={(node) => {
-              if (!node) return
-              const save = node.querySelector<HTMLButtonElement>('[data-drag-action="save"]')
-              const cancel = node.querySelector<HTMLButtonElement>('[data-drag-action="cancel"]')
-              if (save) save.onclick = () => devDragSaveRef.current?.()
-              if (cancel) cancel.onclick = () => devDragCancelRef.current?.()
-            }}
-            dangerouslySetInnerHTML={{ __html: buildDragNoteHtml(devDragNote) }}
-          />
-        </div>
-      )}
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-brand-line text-brand-grafite hover:bg-brand-papel hover:text-brand-grafite"
+              disabled={!!devDragConfirm?.saving}
+              onClick={() =>
+                devDragConfirm &&
+                cancelDevDrag(devDragConfirm.devId, devDragConfirm.origLat, devDragConfirm.origLng)
+              }
+            >
+              Não
+            </Button>
+            <Button
+              type="button"
+              className="bg-brand-terracota hover:bg-brand-terracota-hover text-white"
+              disabled={!!devDragConfirm?.saving}
+              onClick={() => devDragConfirm && void commitDevDrag(devDragConfirm)}
+            >
+              {devDragConfirm?.saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              Sim, salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ---- Mensagens de importação/erros (toast claro) ---- */}
       {importMsg && (

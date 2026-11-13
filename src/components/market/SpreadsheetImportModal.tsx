@@ -53,6 +53,8 @@ import {
 import type { Development, SalesUnitItem } from '@/types/market'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from '@/hooks/use-toast'
+import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
+import { CategoryDot } from '@/components/market/CategoryColorBadge'
 
 interface SpreadsheetImportModalProps {
   open: boolean
@@ -112,7 +114,9 @@ export function SpreadsheetImportModal({
   const [headerRowIndex, setHeaderRowIndex] = useState(0)
   const [developmentName, setDevelopmentName] = useState('')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
-  const [defaultCategory, setDefaultCategory] = useState('Residencial')
+  const [defaultCategory, setDefaultCategory] = useState(
+    Object.keys(DEVELOPMENT_CATEGORY_COLORS)[0],
+  )
   const [duplicateChoice, setDuplicateChoice] = useState<'new' | 'existing'>('new')
   const [existingDevelopmentId, setExistingDevelopmentId] = useState('')
 
@@ -131,7 +135,7 @@ export function SpreadsheetImportModal({
       setHeaderRowIndex(0)
       setDevelopmentName('')
       setPreview(null)
-      setDefaultCategory('Residencial')
+      setDefaultCategory(Object.keys(DEVELOPMENT_CATEGORY_COLORS)[0])
       setDuplicateChoice('new')
       setExistingDevelopmentId('')
     }
@@ -496,7 +500,10 @@ export function SpreadsheetImportModal({
                     <SelectContent>
                       {categories.map((c) => (
                         <SelectItem key={c} value={c}>
-                          {c}
+                          <span className="flex items-center gap-2">
+                            <CategoryDot category={c} />
+                            {c}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>

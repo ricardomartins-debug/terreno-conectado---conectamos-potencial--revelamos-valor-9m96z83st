@@ -22,6 +22,11 @@ import type { Development, DevelopmentStage } from '@/types/market'
 import { geocodeAddress } from '@/services/geoService'
 import { MunicipalityAutocomplete } from '@/components/municipalities/MunicipalityAutocomplete'
 import { toast } from '@/hooks/use-toast'
+import {
+  DEVELOPMENT_CATEGORY_COLORS,
+  getDevelopmentCategoryColor,
+} from '@/lib/developmentCategoryColors'
+import { CategoryDot } from '@/components/market/CategoryColorBadge'
 
 interface DevelopmentModalProps {
   open: boolean
@@ -98,6 +103,9 @@ export function DevelopmentModal({
       })
     }
   }, [development, open])
+
+  // Categoria principal (moda das unidades da tabela vigente) — informativo
+  const effectiveCategory = development?.main_category || undefined
 
   const handleGeocode = async () => {
     const query = [formData.address, formData.neighborhood, formData.city, formData.state]

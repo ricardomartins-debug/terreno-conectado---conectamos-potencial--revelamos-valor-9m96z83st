@@ -27,6 +27,8 @@ import {
 } from '@/services/salesTableImportService'
 import { toast } from '@/hooks/use-toast'
 import { formatCurrency } from '@/lib/formatters'
+import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
+import { CategoryDot, CategoryBadge } from '@/components/market/CategoryColorBadge'
 
 interface SalesTableImportModalProps {
   open: boolean
@@ -59,7 +61,9 @@ export function SalesTableImportModal({
     unit_identifier: -1,
     status: -1,
   })
-  const [defaultCategory, setDefaultCategory] = useState<string>(categories[0] || 'Residencial')
+  const [defaultCategory, setDefaultCategory] = useState<string>(
+    categories[0] || Object.keys(DEVELOPMENT_CATEGORY_COLORS)[0],
+  )
   const [previewUnits, setPreviewUnits] = useState<SalesUnitItem[]>([])
   const [loading, setLoading] = useState(false)
 
@@ -233,7 +237,10 @@ export function SalesTableImportModal({
                 <SelectContent>
                   {categories.map((c) => (
                     <SelectItem key={c} value={c} className="text-xs">
-                      {c}
+                      <span className="flex items-center gap-2">
+                        <CategoryDot category={c} />
+                        {c}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -500,9 +507,7 @@ export function SalesTableImportModal({
                     <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="p-2 font-medium">{u.unit_identifier}</td>
                       <td className="p-2">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-medium">
-                          {u.category}
-                        </span>
+                        <CategoryBadge category={u.category} className="text-[10px]" />
                       </td>
                       <td className="p-2 text-slate-600 dark:text-slate-400">{u.typology}</td>
                       <td className="p-2 text-right">

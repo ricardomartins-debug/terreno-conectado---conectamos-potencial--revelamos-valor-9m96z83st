@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Building2, Eye, EyeOff, Filter, Check } from 'lucide-react'
 import type { Development } from '@/types/market'
+import { CategoryDot } from '@/components/market/CategoryColorBadge'
 
 interface DevelopmentsMapLayerControlProps {
   developments: Development[]
@@ -112,7 +113,10 @@ export function DevelopmentsMapLayerControl({
                     : 'text-brand-grafite hover:bg-brand-papel'
                 }`}
               >
-                <span className="truncate pr-2">{cat}</span>
+                <span className="flex items-center gap-2 truncate pr-2">
+                  <CategoryDot category={cat} />
+                  {cat}
+                </span>
                 {selectedCategory === cat && <Check className="w-3.5 h-3.5 shrink-0" />}
               </button>
             ))}

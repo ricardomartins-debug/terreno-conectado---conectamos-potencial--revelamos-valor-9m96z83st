@@ -31,6 +31,8 @@ import {
   Filter,
 } from 'lucide-react'
 import { formatDateBr } from '@/lib/formatters'
+import { CategoryDot } from '@/components/market/CategoryColorBadge'
+import { getDevelopmentCategoryColor } from '@/lib/developmentCategoryColors'
 
 export interface MarketAnalysisFilter {
   city?: string | null
@@ -229,7 +231,10 @@ export function MarketAnalysisPanel({
                   <SelectItem value="all">Todas as Categorias ({allCategories.length})</SelectItem>
                   {allCategories.map((c) => (
                     <SelectItem key={c} value={c}>
-                      {c}
+                      <span className="flex items-center gap-2">
+                        <CategoryDot category={c} />
+                        {c}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -327,7 +332,11 @@ function AnalysisCard({ group }: { group: CategoryRegionAnalysis }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs">
+              <Badge
+                className="text-white font-medium text-xs border-0"
+                style={{ backgroundColor: getDevelopmentCategoryColor(group.category) }}
+              >
+                <CategoryDot category={group.category} className="bg-white/80" />
                 {group.category}
               </Badge>
               <span className="text-xs text-slate-500 flex items-center gap-1">

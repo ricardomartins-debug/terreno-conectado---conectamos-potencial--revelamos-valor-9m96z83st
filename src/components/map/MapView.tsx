@@ -52,6 +52,7 @@ import {
   type DevelopmentPriceSummary,
 } from '@/services/developmentService'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
+import { getDevelopmentCategoryColor } from '@/lib/developmentCategoryColors'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
 import { saveDevelopmentPosition, type DragConfirmState } from './devMarkerDrag'
 import {
@@ -854,6 +855,12 @@ export function MapView({
       for (const dev of filteredDevs) {
         if (!dev.lat || !dev.lng) continue
 
+        // Categoria principal do empreendimento → cor do pin (mesmo mapeamento
+        // dos badges e do dropdown de categoria)
+        const cats = Array.from(devCategoriesMap.get(dev.id) || [])
+        const mainCategory = devMainCategoryMap.get(dev.id) || cats[0] || ''
+        const devCategoryColor = getDevelopmentCategoryColor(mainCategory)
+
         // Resumo de preços (versão vigente) — mesmo cálculo da Análise de Mercado
         const priceSummary = devPriceSummaryMap.get(dev.id) ?? null
         const hasPrice = (priceSummary?.tableCount ?? 0) > 0
@@ -874,7 +881,7 @@ export function MapView({
                   ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px solid #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15);">${escapeHtml(badgeText)}</div>`
                   : ''
               }
-              <div style="width:34px; height:34px; border-radius:50%; background:#B4552D; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
+              <div style="width:34px; height:34px; border-radius:50%; background:${devCategoryColor}; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
                   <line x1="9" y1="22" x2="9" y2="22.01"></line>
@@ -890,7 +897,7 @@ export function MapView({
                   <line x1="16" y1="14" x2="16" y2="14.01"></line>
                 </svg>
               </div>
-              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid #B4552D; margin-top:-2px;"></div>
+              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid ${devCategoryColor}; margin-top:-2px;"></div>
             </div>
           `,
         })
@@ -933,9 +940,6 @@ export function MapView({
           pronto: 'Pronto p/ Morar',
         }
         const stageName = stageLabelMap[dev.stage] || 'Lançamento'
-
-        const cats = Array.from(devCategoriesMap.get(dev.id) || [])
-        const mainCategory = devMainCategoryMap.get(dev.id) || cats[0] || ''
 
         // Faixa e médias para o popup (versão vigente; ignorar unidades sem preço)
         const fmtBrl = (v: number) => formatCurrency(v)
@@ -1056,7 +1060,7 @@ export function MapView({
             </div>
             ${
               mainCategory
-                ? `<div style="font-size:10px; color:#B4552D; margin-bottom:6px; background:rgba(180,85,45,0.08); padding:3px 6px; border-radius:4px; border:1px solid rgba(180,85,45,0.15);">
+                ? `<div style="font-size:10px; color:${devCategoryColor}; margin-bottom:6px; background:${devCategoryColor}14; padding:3px 6px; border-radius:4px; border:1px solid ${devCategoryColor}40;">
                     Categoria: ${escapeHtml(mainCategory)}
                   </div>`
                 : ''
@@ -1099,6 +1103,7 @@ export function MapView({
     showDevelopments,
     selectedDevCategory,
     devCategoriesMap,
+    devMainCategoryMap,
     devPriceSummaryMap,
     mapReady,
     onSelectDevelopment,

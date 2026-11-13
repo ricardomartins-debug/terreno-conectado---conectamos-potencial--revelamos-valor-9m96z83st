@@ -49,6 +49,8 @@ import {
 import { SpreadsheetImportModal } from '@/components/market/SpreadsheetImportModal'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
+import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
+import { CategoryBadge } from '@/components/market/CategoryColorBadge'
 
 interface MarketIntelligenceViewProps {
   onOpenMapWithCoordinates?: (lat: number, lng: number, name: string) => void
@@ -105,21 +107,8 @@ export function MarketIntelligenceView({
   const [analysisFilter, setAnalysisFilter] = useState<MarketAnalysisFilter | null>(null)
   const [analysisFilterEpoch, setAnalysisFilterEpoch] = useState(0)
 
-  // Categorias padrão do CRM Soma Imóveis
-  const defaultCategories = useMemo(
-    () => [
-      'MCMV Faixa 1',
-      'MCMV Faixa 2',
-      'MCMV Faixa 3',
-      'SBPE Econômico',
-      'Médio Padrão',
-      'Alto Padrão',
-      'Loteamento Aberto',
-      'Loteamento Fechado',
-      'Comercial',
-    ],
-    [],
-  )
+  // Categorias padrão — chave única de cores em developmentCategoryColors
+  const defaultCategories = useMemo(() => Object.keys(DEVELOPMENT_CATEGORY_COLORS), [])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -503,6 +492,24 @@ export function MarketIntelligenceView({
                             }}
                           >
                             <div>{dev.name}</div>
+                            {(() => {
+                              const devCats = tablesByDevId
+                                .get(dev.id)
+                                ?.flatMap((t) =>
+                                  (t.units_data || []).map((u) => u.category?.trim()),
+                                )
+                              const mainCat =
+                                devCats
+                                  ?.filter(Boolean)
+                                  .sort(
+                                    (a, b) =>
+                                      devCats.filter((x) => x === b).length -
+                                      devCats.filter((x) => x === a).length,
+                                  )[0] || ''
+                              return mainCat ? (
+                                <CategoryBadge category={mainCat} className="mt-0.5" />
+                              ) : null
+                            })()}
                             {dev.launch_year && (
                               <span className="text-[11px] text-slate-400 font-normal">
                                 Ano: {dev.launch_year}

@@ -42,9 +42,12 @@ import type {
 } from '@/types/market'
 import { SalesTableImportModal } from './SalesTableImportModal'
 import { DevelopmentPriceSummaryCard } from './DevelopmentPriceSummaryCard'
+import { CategoryBadge } from './CategoryColorBadge'
+import { getMainCategoryOfDevelopment } from '@/lib/developmentCategoryColors'
 import { computeDevelopmentPriceSummary } from '@/services/developmentService'
 import { formatCurrency, formatDateBr } from '@/lib/formatters'
 import { toast } from '@/hooks/use-toast'
+import { CategoryDot } from '@/components/market/CategoryColorBadge'
 
 interface SalesTableManagerModalProps {
   open: boolean
@@ -119,6 +122,17 @@ export function SalesTableManagerModal({
       setSelectedHistoricalTable(null)
     }
   }, [open, development.id, tables.length])
+
+  // Categoria principal da tabela vigente (para o badge no cabeçalho)
+  const mainCategoryOfDev = useMemo(
+    () =>
+      getMainCategoryOfDevelopment(
+        tables.find((t) => t.id === selectedHistoricalTable?.id || t.is_current)?.units_data ||
+          tables[0]?.units_data ||
+          [],
+      ),
+    [tables, selectedHistoricalTable],
+  )
 
   // Adicionar linha manual
   const handleAddRow = () => {
@@ -220,6 +234,9 @@ export function SalesTableManagerModal({
                   {development.neighborhood ? ` • ${development.neighborhood}` : ''}
                   {development.builder ? ` • Construtora: ${development.builder}` : ''}
                 </p>
+                <div className="mt-1">
+                  <CategoryBadge category={mainCategoryOfDev} />
+                </div>
               </div>
 
               {/* Seletor de Abas: Nova/Edição vs Histórico de Versões */}
@@ -393,7 +410,10 @@ export function SalesTableManagerModal({
                               <SelectContent>
                                 {categories.map((cat) => (
                                   <SelectItem key={cat} value={cat} className="text-xs">
-                                    {cat}
+                                    <span className="flex items-center gap-2">
+                                      <CategoryDot category={cat} />
+                                      {cat}
+                                    </span>
                                   </SelectItem>
                                 ))}
                               </SelectContent>

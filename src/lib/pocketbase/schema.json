@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T02:25:22.279Z",
+  "generatedAt": "2026-11-13T03:09:31.560Z",
   "collections": [
     {
       "name": "users",
@@ -1553,6 +1553,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "region",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Norte", "Sul", "Leste", "Oeste", "Centro"]
         }
       ],
       "indexes": [

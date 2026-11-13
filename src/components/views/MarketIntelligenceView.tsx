@@ -47,6 +47,7 @@ import {
   type MarketAnalysisFilter,
 } from '@/components/market/MarketAnalysisPanel'
 import { SpreadsheetImportModal } from '@/components/market/SpreadsheetImportModal'
+import { RegionBadge } from '@/components/market/RegionBadge'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
@@ -234,6 +235,7 @@ export function MarketIntelligenceView({
     city: string
     neighborhood: string
     state: string
+    region: string
     address: string
     lat: number | null
     lng: number | null
@@ -259,6 +261,7 @@ export function MarketIntelligenceView({
           city: payload.city,
           neighborhood: payload.neighborhood || undefined,
           state: payload.state || undefined,
+          region: payload.region || undefined,
           address: payload.address || undefined,
           lat: payload.lat,
           lng: payload.lng,
@@ -266,6 +269,13 @@ export function MarketIntelligenceView({
         },
         user?.name || 'Usuário',
       )
+    }
+
+    // Empreendimento existente: se ele ainda não tem região (cadastro antigo),
+    // aproveita a importação para preencher a região escolhida.
+    if (payload.existingDevelopmentId && payload.region && !dev.region) {
+      dev = await developmentsService.update(dev.id, { region: payload.region })
+      setDevelopments((prev) => prev.map((d) => (d.id === dev.id ? dev : d)))
     }
 
     // Nova versão da tabela de vendas com as linhas inferidas (pendentes incluídas)
@@ -510,6 +520,9 @@ export function MarketIntelligenceView({
                                 <CategoryBadge category={mainCat} className="mt-0.5" />
                               ) : null
                             })()}
+                            <div className="mt-0.5">
+                              <RegionBadge region={dev.region} />
+                            </div>
                             {dev.launch_year && (
                               <span className="text-[11px] text-slate-400 font-normal">
                                 Ano: {dev.launch_year}
@@ -532,8 +545,9 @@ export function MarketIntelligenceView({
                             <div className="font-medium text-slate-800 dark:text-slate-200">
                               {dev.city} - {dev.state || 'SP'}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                               {dev.neighborhood || dev.address || '-'}
+                              <RegionBadge region={dev.region} />
                             </div>
                           </TableCell>
 

@@ -10,6 +10,7 @@ export interface Development {
   address?: string
   state?: string
   zip_code?: string
+  region?: string
   lat?: number | null
   lng?: number | null
   stage?: DevelopmentStage

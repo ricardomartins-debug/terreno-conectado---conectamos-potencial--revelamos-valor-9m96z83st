@@ -55,6 +55,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { toast } from '@/hooks/use-toast'
 import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryDot } from '@/components/market/CategoryColorBadge'
+import { DEVELOPMENT_REGIONS } from '@/lib/developmentRegions'
 
 interface SpreadsheetImportModalProps {
   open: boolean
@@ -67,6 +68,7 @@ interface SpreadsheetImportModalProps {
     city: string
     neighborhood: string
     state: string
+    region: string
     address: string
     lat: number | null
     lng: number | null
@@ -106,6 +108,7 @@ export function SpreadsheetImportModal({
   const [city, setCity] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
   const [state, setState] = useState('')
+  const [region, setRegion] = useState('')
   const [address, setAddress] = useState('')
   const [geocoding, setGeocoding] = useState(false)
   const [geocodeInfo, setGeocodeInfo] = useState<string | null>(null)
@@ -130,6 +133,7 @@ export function SpreadsheetImportModal({
       setCity('')
       setNeighborhood('')
       setState('')
+      setRegion('')
       setAddress('')
       setGeocodeInfo(null)
       setHeaderRowIndex(0)
@@ -197,7 +201,7 @@ export function SpreadsheetImportModal({
     }
   }
 
-  const canAdvanceToPreview = Boolean(pendingFile && city.trim())
+  const canAdvanceToPreview = Boolean(pendingFile && city.trim() && region)
 
   // Etapa 2: montar a prévia a partir da grade + linha de cabeçalho
   useEffect(() => {
@@ -240,6 +244,7 @@ export function SpreadsheetImportModal({
         city: city.trim(),
         neighborhood: neighborhood.trim(),
         state: state.trim(),
+        region,
         address: address.trim(),
         lat,
         lng,
@@ -340,7 +345,7 @@ export function SpreadsheetImportModal({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Cidade *</Label>
                 <Input
@@ -368,6 +373,21 @@ export function SpreadsheetImportModal({
                   maxLength={2}
                   className="h-9 text-sm uppercase"
                 />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Região *</Label>
+                <Select value={region} onValueChange={setRegion}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEVELOPMENT_REGIONS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -416,8 +436,8 @@ export function SpreadsheetImportModal({
               </Alert>
             )}
 
-            {/* Nome + escolha de duplicidade */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Nome + região + escolha de duplicidade */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Nome do Empreendimento (inferido)</Label>
                 <Input
@@ -425,6 +445,21 @@ export function SpreadsheetImportModal({
                   onChange={(e) => setDevelopmentName(e.target.value)}
                   className="h-9 text-sm"
                 />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Região do empreendimento *</Label>
+                <Select value={region} onValueChange={setRegion}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEVELOPMENT_REGIONS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Destino da tabela</Label>

@@ -22,11 +22,7 @@ import type { Development, DevelopmentStage } from '@/types/market'
 import { geocodeAddress } from '@/services/geoService'
 import { MunicipalityAutocomplete } from '@/components/municipalities/MunicipalityAutocomplete'
 import { toast } from '@/hooks/use-toast'
-import {
-  DEVELOPMENT_CATEGORY_COLORS,
-  getDevelopmentCategoryColor,
-} from '@/lib/developmentCategoryColors'
-import { CategoryDot } from '@/components/market/CategoryColorBadge'
+import { DEVELOPMENT_REGIONS } from '@/lib/developmentRegions'
 
 interface DevelopmentModalProps {
   open: boolean
@@ -52,6 +48,7 @@ export function DevelopmentModal({
     address: '',
     state: 'SP',
     zip_code: '',
+    region: '',
     lat: null,
     lng: null,
     stage: 'lancamento' as DevelopmentStage,
@@ -75,6 +72,7 @@ export function DevelopmentModal({
         address: development.address || '',
         state: development.state || 'SP',
         zip_code: development.zip_code || '',
+        region: development.region || '',
         lat: development.lat ?? null,
         lng: development.lng ?? null,
         stage: development.stage || 'lancamento',
@@ -93,6 +91,7 @@ export function DevelopmentModal({
         address: '',
         state: 'SP',
         zip_code: '',
+        region: '',
         lat: null,
         lng: null,
         stage: 'lancamento',
@@ -103,9 +102,6 @@ export function DevelopmentModal({
       })
     }
   }, [development, open])
-
-  // Categoria principal (moda das unidades da tabela vigente) — informativo
-  const effectiveCategory = development?.main_category || undefined
 
   const handleGeocode = async () => {
     const query = [formData.address, formData.neighborhood, formData.city, formData.state]
@@ -301,6 +297,24 @@ export function DevelopmentModal({
                 onChange={(e) => setFormData({ ...formData, zip_code: e.target.value })}
                 placeholder="00000-000"
               />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="dev-region">Região</Label>
+              <Select
+                value={formData.region || ''}
+                onValueChange={(val) => setFormData({ ...formData, region: val })}
+              >
+                <SelectTrigger id="dev-region">
+                  <SelectValue placeholder="Norte, Sul, Leste, Oeste..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {DEVELOPMENT_REGIONS.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {r}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

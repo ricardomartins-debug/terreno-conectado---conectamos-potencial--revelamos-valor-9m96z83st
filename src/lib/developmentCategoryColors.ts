@@ -28,15 +28,15 @@ export function getMainCategoryOfDevelopment(units: Array<{ category?: string | 
 }
 
 export const DEVELOPMENT_CATEGORY_COLORS: Record<string, DevelopmentCategoryColor> = {
-  'MCMV Faixa 1': { hex: '#2E7D6B', label: 'MCMV Faixa 1' },
-  'MCMV Faixa 2': { hex: '#3B7DD8', label: 'MCMV Faixa 2' },
-  'MCMV Faixa 3': { hex: '#7A5BB5', label: 'MCMV Faixa 3' },
-  'SBPE Econômico': { hex: '#C0902D', label: 'SBPE Econômico' },
-  'Médio Padrão': { hex: '#5A93C9', label: 'Médio Padrão' },
-  'Alto Padrão': { hex: '#8A4A9E', label: 'Alto Padrão' },
-  'Loteamento Aberto': { hex: '#4E8A3C', label: 'Loteamento Aberto' },
-  'Loteamento Fechado': { hex: '#2F5FA0', label: 'Loteamento Fechado' },
-  Comercial: { hex: '#B4552D', label: 'Comercial' },
+  'MCMV Faixa 1': { hex: '#2E7D32', label: 'MCMV Faixa 1' },
+  'MCMV Faixa 2': { hex: '#1565C0', label: 'MCMV Faixa 2' },
+  'MCMV Faixa 3': { hex: '#6A1B9A', label: 'MCMV Faixa 3' },
+  'SBPE Econômico': { hex: '#B4552D', label: 'SBPE Econômico' },
+  'Médio Padrão': { hex: '#00838F', label: 'Médio Padrão' },
+  'Alto Padrão': { hex: '#B8860B', label: 'Alto Padrão' },
+  'Loteamento Aberto': { hex: '#558B2F', label: 'Loteamento Aberto' },
+  'Loteamento Fechado': { hex: '#283593', label: 'Loteamento Fechado' },
+  Comercial: { hex: '#AD1457', label: 'Comercial' },
 }
 
 export const DEV_CATEGORY_FALLBACK_COLOR = '#8C8C8C'

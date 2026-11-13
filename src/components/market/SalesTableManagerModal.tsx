@@ -123,13 +123,12 @@ export function SalesTableManagerModal({
     }
   }, [open, development.id, tables.length])
 
-  // Categoria principal da tabela vigente (para o badge no cabeçalho)
+  // Categoria principal da tabela vigente (para o badge no cabeçalho):
+  // usa a versão histórica selecionada, ou a mais recente (tables[0])
   const mainCategoryOfDev = useMemo(
     () =>
       getMainCategoryOfDevelopment(
-        tables.find((t) => t.id === selectedHistoricalTable?.id || t.is_current)?.units_data ||
-          tables[0]?.units_data ||
-          [],
+        selectedHistoricalTable?.units_data ?? tables[0]?.units_data ?? [],
       ),
     [tables, selectedHistoricalTable],
   )

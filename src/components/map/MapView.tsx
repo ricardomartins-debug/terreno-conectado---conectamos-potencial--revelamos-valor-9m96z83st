@@ -55,6 +55,10 @@ import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 import { getDevelopmentCategoryColor } from '@/lib/developmentCategoryColors'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
 import { saveDevelopmentPosition, type DragConfirmState } from './devMarkerDrag'
+import { useRealtime } from '@/hooks/use-realtime'
+import { buildRegionAverages, type RegionAverageMarker } from '@/services/regionAveragesService'
+import { regionAvgIcon, regionAvgPopupHtml, REGION_AVG_MARKER_CLASS } from './RegionAvgMarkers'
+import { RegionAvgControl } from './RegionAvgControl'
 import {
   Dialog,
   DialogContent,
@@ -126,11 +130,13 @@ export function MapView({
   const attachedLayersRef = useRef<Map<string, L.LayerGroup>>(new Map())
   const labelMarkersRef = useRef<Map<string, L.Marker>>(new Map())
   const devMarkersRef = useRef<Map<string, L.Marker>>(new Map())
+  const regionAvgMarkersRef = useRef<Map<string, L.Marker>>(new Map())
 
   // Inteligência de Mercado / Empreendimentos no Mapa
   const [marketDevelopments, setMarketDevelopments] = useState<Development[]>([])
   const [marketTables, setMarketTables] = useState<DevelopmentSalesTable[]>([])
   const [showDevelopments, setShowDevelopments] = useState(true)
+  const [showRegionAverages, setShowRegionAverages] = useState(true)
   const [selectedDevCategory, setSelectedDevCategory] = useState<string>('all')
 
   // ---- Arraste do alfinete de empreendimento (correção de posição) ----
@@ -828,6 +834,28 @@ export function MapView({
     return Array.from(set).sort()
   }, [marketTables])
 
+  // ---- Média de R$/m² por Região + Categoria (marcos no mapa) ----
+  // Recalculado automaticamente quando empreendimentos ou tabelas mudam.
+  const regionAverages = useMemo(
+    () => buildRegionAverages(marketDevelopments, marketTables),
+    [marketDevelopments, marketTables],
+  )
+
+  // Atualização automática: assina alterações nos dados de origem dos marcos
+  // (região, posição e tabelas de vendas) e recarrega sem ação manual.
+  useRealtime('developments', () => {
+    void developmentsService
+      .listAll()
+      .then(setMarketDevelopments)
+      .catch(() => {})
+  })
+  useRealtime('development_sales_tables', () => {
+    void developmentSalesTablesService
+      .listAll()
+      .then(setMarketTables)
+      .catch(() => {})
+  })
+
   // ---- Renderizar marcadores de Empreendimentos (Inteligência de Mercado) ----
   useEffect(() => {
     const map = mapRef.current as any as import('leaflet').Map | null
@@ -1111,6 +1139,49 @@ export function MapView({
     cancelDevDrag,
   ])
 
+  // ---- Marcos de média de R$/m² por Região (distintos dos pins) ----
+  useEffect(() => {
+    const map = mapRef.current
+    if (!mapReady || !map) return
+
+    if (!showRegionAverages) {
+      regionAvgMarkersRef.current.forEach((mk) => mk.remove())
+      regionAvgMarkersRef.current.clear()
+      return
+    }
+
+    const seen = new Set<string>()
+    regionAverages.forEach((ra) => {
+      seen.add(ra.region)
+      const key = ra.region
+      const icon = regionAvgIcon(ra, ra.categories.length)
+      const popup = regionAvgPopupHtml(ra)
+      let mk = regionAvgMarkersRef.current.get(key)
+      if (mk) {
+        mk.setLatLng([ra.lat, ra.lng])
+        mk.setIcon(icon)
+        if (mk.getPopup()) {
+          mk.setPopupContent(popup)
+        } else {
+          mk.bindPopup(popup, { maxWidth: 320 })
+        }
+      } else {
+        mk = L.marker([ra.lat, ra.lng], { icon, zIndexOffset: 300 })
+        mk.bindPopup(popup, { maxWidth: 320 })
+        mk.addTo(map)
+        regionAvgMarkersRef.current.set(key, mk)
+      }
+    })
+
+    // Regiões sem empreendimento elegível não mantêm marco
+    regionAvgMarkersRef.current.forEach((mk, key) => {
+      if (!seen.has(key)) {
+        mk.remove()
+        regionAvgMarkersRef.current.delete(key)
+      }
+    })
+  }, [regionAverages, showRegionAverages, mapReady])
+
   // Centraliza o mapa em um empreendimento específico
   const focusDevelopment = (dev: Development) => {
     if (!dev.lat || !dev.lng) return
@@ -1365,6 +1436,13 @@ export function MapView({
             onSelectCategory={setSelectedDevCategory}
             availableCategories={allDevCategories}
             onFocusDevelopment={focusDevelopment}
+          />
+          {/* Controle dos Marcos de Média por Região */}
+          <RegionAvgControl
+            visible={showRegionAverages}
+            onToggleVisible={() => setShowRegionAverages((v) => !v)}
+            regionsCount={regionAverages.length}
+            developmentsCount={regionAverages.reduce((acc, ra) => acc + ra.developmentsCount, 0)}
           />
 
           <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">

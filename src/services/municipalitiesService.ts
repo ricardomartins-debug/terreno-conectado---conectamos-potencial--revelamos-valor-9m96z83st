@@ -107,6 +107,25 @@ export async function hasMunicipalityData(): Promise<boolean> {
   }
 }
 
+export interface InvalidMunicipalitiesReport {
+  total: number
+  count: number
+  items: { id: string; name: string; uf: string }[]
+}
+
+/** Lista municípios com nome puramente numérico (somente Admin no backend). */
+export async function findInvalidMunicipalities(): Promise<InvalidMunicipalitiesReport> {
+  const res = await pb.send(`${BASE}/invalid`, { method: 'GET' })
+  return res as InvalidMunicipalitiesReport
+}
+
+/** Remove municípios com nome puramente numérico (somente Admin no backend). */
+export async function cleanInvalidMunicipalities(): Promise<{ removed: number; errors: number }> {
+  const res = await pb.send(`${BASE}/clean-invalid`, { method: 'POST' })
+  const data = res as { removed: number; errors: number }
+  return { removed: data.removed || 0, errors: data.errors || 0 }
+}
+
 /** Importação em lote (chunks de até 1000 municípios por requisição). */
 export async function importMunicipalities(
   items: {

@@ -22,6 +22,7 @@ import { formatCurrency } from '@/lib/formatters'
 import { listMunicipalities, UF_LIST } from '@/services/municipalitiesService'
 import type { MunicipalityRecord } from '@/services/municipalitiesService'
 import { MunicipalityImportModal } from '@/components/municipalities/MunicipalityImportModal'
+import { CleanInvalidMunicipalitiesButton } from '@/components/municipalities/CleanInvalidMunicipalitiesButton'
 import { useAuth } from '@/contexts/AuthContext'
 
 const PER_PAGE = 50
@@ -111,13 +112,16 @@ export function MunicipalitiesView() {
           </p>
         </div>
         {isAdmin && (
-          <Button
-            onClick={() => setImportOpen(true)}
-            className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold gap-2 shadow-2xs border border-neutral-800"
-          >
-            <Upload className="w-4 h-4 text-brand-terracota" />
-            Importar Planilha
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <CleanInvalidMunicipalitiesButton onSuccess={handleImportSuccess} />
+            <Button
+              onClick={() => setImportOpen(true)}
+              className="bg-[#1C1C1C] hover:bg-neutral-800 text-white font-semibold gap-2 shadow-2xs border border-neutral-800"
+            >
+              <Upload className="w-4 h-4 text-brand-terracota" />
+              Importar Planilha
+            </Button>
+          </div>
         )}
       </div>
 

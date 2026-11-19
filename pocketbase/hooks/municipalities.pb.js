@@ -51,7 +51,27 @@ routerAdd('GET', '/backend/v1/municipalities/list', (e) => {
     params.popMax = popMax
   }
 
-  const total = e.app.countRecords('municipalities', filter, params)
+  // A contagem exige expressão dbx (SQL): mesmos filtros da listagem, em forma de SQL
+  let countSql = "id != ''"
+  const countParams = {}
+  if (search) {
+    countSql += ' AND name LIKE {:search}'
+    countParams.search = '%' + search + '%'
+  }
+  if (uf) {
+    countSql += ' AND uf = {:uf}'
+    countParams.uf = uf
+  }
+  if (!isNaN(popMin)) {
+    countSql += ' AND population >= {:popMin}'
+    countParams.popMin = popMin
+  }
+  if (!isNaN(popMax)) {
+    countSql += ' AND population <= {:popMax}'
+    countParams.popMax = popMax
+  }
+
+  const total = e.app.countRecords('municipalities', $dbx.exp(countSql, countParams))
   const records = e.app.findRecordsByFilter(
     'municipalities',
     filter,
@@ -184,4 +204,63 @@ routerAdd('POST', '/backend/v1/municipalities/import', (e) => {
     errors: errorCount,
     errorDetails: errors,
   })
+})
+
+// Diagnóstico: municípios cujo nome é puramente numérico (código IBGE lido na coluna errada).
+// Somente Administradores (admin ou is_master); superusuário da plataforma sempre liberado.
+routerAdd('GET', '/backend/v1/municipalities/invalid', (e) => {
+  if (!e.hasSuperuserAuth()) {
+    const auth = e.auth
+    if (!auth || auth.getString('role') === '') {
+      return e.json(401, { message: 'Não autorizado.' })
+    }
+    if (auth.getString('role') !== 'admin' && !auth.getBool('is_master')) {
+      return e.json(403, { message: 'Apenas Administradores podem consultar registros inválidos.' })
+    }
+  }
+
+  const all = e.app.findAllRecords('municipalities')
+  const invalid = []
+  for (const r of all) {
+    const name = r.getString('name').trim()
+    if (/^\d+$/.test(name)) {
+      invalid.push({ id: r.id, name: name, uf: r.getString('uf') })
+    }
+  }
+
+  return e.json(200, {
+    total: all.length,
+    count: invalid.length,
+    items: invalid.slice(0, 200),
+  })
+})
+
+// Remove SOMENTE municípios com nome puramente numérico (^\d+$). Nomes válidos não são tocados.
+// Somente Administradores (admin ou is_master); superusuário da plataforma sempre liberado.
+routerAdd('POST', '/backend/v1/municipalities/clean-invalid', (e) => {
+  if (!e.hasSuperuserAuth()) {
+    const auth = e.auth
+    if (!auth || auth.getString('role') === '') {
+      return e.json(401, { message: 'Não autorizado.' })
+    }
+    if (auth.getString('role') !== 'admin' && !auth.getBool('is_master')) {
+      return e.json(403, { message: 'Apenas Administradores podem limpar registros inválidos.' })
+    }
+  }
+
+  const all = e.app.findAllRecords('municipalities')
+  let removed = 0
+  let errorCount = 0
+  for (const r of all) {
+    const name = r.getString('name').trim()
+    if (!/^\d+$/.test(name)) continue
+    try {
+      e.app.delete(r)
+      removed++
+    } catch (_) {
+      errorCount++
+    }
+  }
+
+  return e.json(200, { success: true, removed: removed, errors: errorCount })
 })

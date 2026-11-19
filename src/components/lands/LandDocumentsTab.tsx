@@ -5,6 +5,7 @@ import { formatDateBr } from '@/lib/formatters'
 import { notifyLandDocumentsChanged } from '@/services/landGeoDocumentsService'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import { useFileAvailability } from '@/hooks/useFileAvailability'
 import {
   FileText,
   UploadCloud,
@@ -69,6 +70,8 @@ export function LandDocumentsTab({
   const [isPending, setIsPending] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  // Arquivos apagados do storage: o registro continua, mas o link não funciona
+  const availability = useFileAvailability(documents.map((doc) => documentsService.getFileUrl(doc)))
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -322,7 +325,16 @@ export function LandDocumentsTab({
                   </div>
 
                   <div className="flex items-center gap-1">
-                    {fileUrl && (
+                    {fileUrl && availability[fileUrl] === false && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-neutral-600 bg-neutral-200 px-1.5 py-0.5 rounded border border-neutral-300"
+                        title="O arquivo não foi encontrado no armazenamento. Reanexe o arquivo ou exclua o registro."
+                      >
+                        <AlertCircle className="w-3 h-3 text-amber-600" />
+                        Arquivo indisponível — reanexar
+                      </span>
+                    )}
+                    {fileUrl && availability[fileUrl] !== false && (
                       <>
                         <a
                           href={fileUrl}

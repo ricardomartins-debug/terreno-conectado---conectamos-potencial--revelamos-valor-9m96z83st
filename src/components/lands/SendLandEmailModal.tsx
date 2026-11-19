@@ -10,17 +10,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import {
   Mail,
-  Paperclip,
   Send,
   AlertTriangle,
   CheckCircle2,
-  FileText,
   Eye,
   ArrowLeft,
   X,
@@ -33,7 +30,13 @@ import { documentsService, emailSendsService } from '@/services/crmService'
 import { useAuth } from '@/contexts/AuthContext'
 import { listConnectors } from '@/lib/skipConnectors'
 import { useToast } from '@/hooks/use-toast'
-import { formatArea, formatCurrency, formatDateBr } from '@/lib/formatters'
+import { formatArea, formatCurrency } from '@/lib/formatters'
+import { useDocumentFileStatus, DocumentFileStatus } from '@/hooks/useDocumentFileStatus'
+import {
+  SendLandEmailAttachments,
+  formatSize,
+  isDocUnavailable,
+} from '@/components/lands/SendLandEmailAttachments'
 
 interface SendLandEmailModalProps {
   land: Land | null
@@ -169,8 +172,8 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
           )
         })
         setDocuments(compatibleDocs)
-        // Por padrão não seleciona todos automaticamente para dar controle ao usuário
-        setSelectedDocIds([])
+        // Todos os documentos compatíveis vêm marcados; indisponíveis saem da seleção na verificação
+        setSelectedDocIds(compatibleDocs.map((d) => d.id))
       })
       .catch(() => {
         setDocuments([])
@@ -253,36 +256,45 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
     setSelectedDocIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]))
   }
 
+  // Verificação de existência/tamanho no storage (HEAD por arquivo, com cache)
+  const docUrls = useMemo(() => documents.map((d) => documentsService.getFileUrl(d)), [documents])
+  const fileStatusByUrl = useDocumentFileStatus(docUrls)
+  const docStatusById = useMemo(() => {
+    const map: Record<string, DocumentFileStatus | undefined> = {}
+    documents.forEach((d) => {
+      const url = documentsService.getFileUrl(d)
+      map[d.id] = url ? fileStatusByUrl[url] : undefined
+    })
+    return map
+  }, [documents, fileStatusByUrl])
+
+  // Documentos disponíveis no storage e seleção efetiva (indisponíveis nunca entram no envio)
+  const availableDocs = useMemo(
+    () => documents.filter((d) => !isDocUnavailable(d, docStatusById[d.id])),
+    [documents, docStatusById],
+  )
+  const effectiveSelectedIds = useMemo(
+    () => selectedDocIds.filter((id) => availableDocs.some((d) => d.id === id)),
+    [selectedDocIds, availableDocs],
+  )
+  const allSelected =
+    availableDocs.length > 0 && effectiveSelectedIds.length === availableDocs.length
+  const selectedDocs = documents.filter((d) => effectiveSelectedIds.includes(d.id))
+  const checkingAttachments = selectedDocs.some((d) => !docStatusById[d.id])
+
+  // Tamanho somado a partir do Content-Length; arquivo sem tamanho informado conta como 0 (sinalizado na UI)
+  const totalSizeBytes = selectedDocs.reduce(
+    (acc, doc) => acc + (docStatusById[doc.id]?.size ?? 0),
+    0,
+  )
+  const unknownSizeCount = selectedDocs.filter((d) => docStatusById[d.id]?.size == null).length
+
   const toggleSelectAll = () => {
-    if (selectedDocIds.length === documents.length) {
-      setSelectedDocIds([])
-    } else {
-      setSelectedDocIds(documents.map((d) => d.id))
-    }
+    setSelectedDocIds(allSelected ? [] : availableDocs.map((d) => d.id))
   }
-
-  // Documentos selecionados e cálculo de tamanho
-  const selectedDocs = useMemo(() => {
-    return documents.filter((d) => selectedDocIds.includes(d.id))
-  }, [documents, selectedDocIds])
-
-  // Estimativa de tamanho dos anexos: se file_size_bytes existir usamos, caso contrário estimamos ~1.5 MB por documento
-  const totalSizeBytes = useMemo(() => {
-    return selectedDocs.reduce((acc, doc) => {
-      const bytes = (doc as unknown as { file_size_bytes?: number }).file_size_bytes || 1_200_000
-      return acc + bytes
-    }, 0)
-  }, [selectedDocs])
 
   const totalSizeMb = totalSizeBytes / (1024 * 1024)
   const isOverSizeLimit = totalSizeMb > settings.maxAttachmentsMb
-
-  const formatSize = (bytes: number) => {
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-  }
 
   // Validação para avançar para a pré-visualização
   const handleProceedToPreview = () => {
@@ -369,7 +381,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
         recipientName: recipientName.trim(),
         subject: subject.trim(),
         complementaryMessage: complementaryMessage.trim(),
-        selectedDocIds,
+        selectedDocIds: effectiveSelectedIds,
         customSignature: settings.defaultSignature,
         maxAttachmentsMb: settings.maxAttachmentsMb,
       })
@@ -377,7 +389,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
       if (res.success) {
         toast({
           title: 'E-mail enviado com sucesso!',
-          description: `Apresentação de "${land.name}" enviada para ${recipients.join(', ')} com ${selectedDocIds.length} anexo(s).`,
+          description: `Apresentação de "${land.name}" enviada para ${recipients.join(', ')} com ${effectiveSelectedIds.length} anexo(s).`,
         })
         onOpenChange(false)
         if (onSuccess) onSuccess()
@@ -714,113 +726,23 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   <Separator />
 
                   {/* Seleção de Anexos */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Paperclip className="h-4 w-4 text-blue-600" />
-                        <Label className="text-sm font-semibold text-slate-800">
-                          Documentos e Anexos da Ficha do Terreno
-                        </Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {documents.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-7 text-blue-600 hover:text-blue-800"
-                            onClick={toggleSelectAll}
-                          >
-                            {selectedDocIds.length === documents.length
-                              ? 'Desmarcar todos'
-                              : 'Selecionar todos'}
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-xs h-7 text-slate-500 hover:text-slate-800"
-                          onClick={() => setSelectedDocIds([])}
-                        >
-                          Enviar sem anexos
-                        </Button>
-                      </div>
-                    </div>
-
-                    {loadingDocs ? (
-                      <div className="p-4 text-center text-xs text-slate-500">
-                        Carregando documentos do terreno...
-                      </div>
-                    ) : documents.length === 0 ? (
-                      <div className="p-4 text-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-500 bg-slate-50">
-                        Nenhum documento cadastrado neste terreno. O e-mail será enviado apenas com
-                        a apresentação visual.
-                      </div>
-                    ) : (
-                      <div className="border rounded-lg divide-y max-h-56 overflow-y-auto">
-                        {documents.map((doc) => {
-                          const isSelected = selectedDocIds.includes(doc.id)
-                          return (
-                            <div
-                              key={doc.id}
-                              onClick={() => toggleDoc(doc.id)}
-                              className={`flex items-center justify-between p-3 text-xs cursor-pointer hover:bg-slate-50 transition-colors ${
-                                isSelected ? 'bg-blue-50/50' : ''
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0 pr-2">
-                                <Checkbox
-                                  checked={isSelected}
-                                  onCheckedChange={() => toggleDoc(doc.id)}
-                                  onClick={(e) => e.stopPropagation()}
-                                />
-                                <FileText
-                                  className={`h-4 w-4 shrink-0 ${isSelected ? 'text-blue-600' : 'text-slate-400'}`}
-                                />
-                                <div className="min-w-0">
-                                  <p className="font-medium text-slate-800 truncate">
-                                    {doc.title || doc.file}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {doc.category} • Incluído em {formatDateBr(doc.created)}
-                                  </p>
-                                </div>
-                              </div>
-                              <Badge variant="outline" className="text-[10px] shrink-0 font-normal">
-                                Compatível
-                              </Badge>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-
-                    {/* Resumo do tamanho dos anexos */}
-                    <div className="flex items-center justify-between pt-1 text-xs">
-                      <span className="text-slate-600">
-                        {selectedDocs.length} arquivo(s) selecionado(s) •{' '}
-                        <strong className={isOverSizeLimit ? 'text-red-600' : 'text-slate-800'}>
-                          Tamanho total: {formatSize(totalSizeBytes)}
-                        </strong>{' '}
-                        (limite prático do Gmail: {settings.maxAttachmentsMb} MB)
-                      </span>
-                    </div>
-
-                    {isOverSizeLimit && (
-                      <Alert variant="destructive" className="py-2 text-xs">
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle className="font-semibold">
-                          Anexos ultrapassam o limite do Gmail
-                        </AlertTitle>
-                        <AlertDescription>
-                          O total selecionado é de {totalSizeMb.toFixed(1)} MB, acima do limite
-                          suportado de {settings.maxAttachmentsMb} MB. Desmarque alguns arquivos
-                          para conseguir enviar.
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </div>
+                  <SendLandEmailAttachments
+                    documents={documents}
+                    loading={loadingDocs}
+                    selectedDocIds={effectiveSelectedIds}
+                    statusById={docStatusById}
+                    selectedCount={selectedDocs.length}
+                    totalSizeBytes={totalSizeBytes}
+                    unknownSizeCount={unknownSizeCount}
+                    hasSelectable={availableDocs.length > 0}
+                    allSelected={allSelected}
+                    maxMb={settings.maxAttachmentsMb}
+                    isOverSizeLimit={isOverSizeLimit}
+                    totalSizeMb={totalSizeMb}
+                    onToggle={toggleDoc}
+                    onToggleAll={toggleSelectAll}
+                    onClearAll={() => setSelectedDocIds([])}
+                  />
                 </div>
               ) : (
                 /* STEP: PREVIEW */
@@ -870,7 +792,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                       <span className="font-semibold text-slate-500">Anexos:</span>
                       <span className="col-span-3 text-slate-700">
                         {selectedDocs.length > 0
-                          ? `${selectedDocs.length} arquivo(s) (${formatSize(totalSizeBytes)})`
+                          ? `${selectedDocs.length} ${selectedDocs.length === 1 ? 'arquivo' : 'arquivos'} + apresentação (${formatSize(totalSizeBytes)})`
                           : 'Sem anexos (apenas apresentação)'}
                       </span>
                     </div>
@@ -1023,7 +945,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   <Button
                     type="button"
                     onClick={handleProceedToPreview}
-                    disabled={isOverSizeLimit}
+                    disabled={isOverSizeLimit || checkingAttachments}
                     className="bg-blue-700 hover:bg-blue-800 gap-1.5"
                   >
                     <Eye className="h-4 w-4" />
@@ -1053,7 +975,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     <Button
                       type="button"
                       onClick={handleSendEmail}
-                      disabled={isSending || !isGmailConnected}
+                      disabled={isSending || !isGmailConnected || isOverSizeLimit}
                       className="bg-emerald-700 hover:bg-emerald-800 gap-1.5 text-white"
                     >
                       {isSending ? (

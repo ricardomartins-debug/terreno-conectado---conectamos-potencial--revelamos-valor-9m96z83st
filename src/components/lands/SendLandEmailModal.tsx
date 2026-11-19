@@ -14,7 +14,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Mail,
   Paperclip,
@@ -406,7 +405,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
   return (
     <Dialog open={open} onOpenChange={(v) => !isSending && onOpenChange(v)}>
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-4 border-b bg-slate-50/80">
+        <DialogHeader className="p-6 pb-4 border-b bg-slate-50/80 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-lg bg-blue-100 text-blue-700">
@@ -467,7 +466,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
           </div>
         ) : (
           <>
-            <ScrollArea className="flex-1 p-6 max-h-[calc(90vh-140px)]">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6">
               {/* Alerta de Gmail desconectado se houver */}
               {!checkingConnector && !isGmailConnected && (
                 <Alert className="mb-6 bg-amber-50 border-amber-200 text-amber-900">
@@ -1013,9 +1012,9 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   </div>
                 </div>
               )}
-            </ScrollArea>
+            </div>
 
-            <DialogFooter className="p-4 border-t bg-slate-50 flex items-center justify-between sm:justify-between">
+            <DialogFooter className="p-4 border-t bg-slate-50 shrink-0 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               {step === 'form' ? (
                 <>
                   <Button variant="outline" onClick={() => onOpenChange(false)}>

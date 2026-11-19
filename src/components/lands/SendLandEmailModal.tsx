@@ -46,6 +46,23 @@ interface SendLandEmailModalProps {
   onNavigateToSettings?: () => void
 }
 
+/* Anexos bloqueados: apenas executáveis/scripts que o Gmail recusa.
+   KMZ/KML/ZIP (mapas), CSV/TXT/OFX (dados) e demais documentos entram normalmente. */
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
+  '.exe',
+  '.msi',
+  '.bat',
+  '.cmd',
+  '.com',
+  '.scr',
+  '.sh',
+  '.js',
+  '.jar',
+  '.apk',
+  '.vbs',
+  '.ps1',
+])
+
 export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
   land,
   open,
@@ -158,18 +175,12 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
     documentsService
       .listByLand(land.id)
       .then((docs) => {
-        // Filtrar apenas formatos compatíveis (PDFs, imagens e documentos padrão)
+        // O Gmail aceita praticamente qualquer anexo (KMZ/KML/ZIP são zip, CSV/TXT/OFX são texto):
+        // bloquear apenas executáveis/scripts; todo documento com arquivo entra na seleção.
         const compatibleDocs = docs.filter((d) => {
           const fn = (d.file || '').toLowerCase()
-          return (
-            fn.endsWith('.pdf') ||
-            fn.endsWith('.jpg') ||
-            fn.endsWith('.jpeg') ||
-            fn.endsWith('.png') ||
-            fn.endsWith('.webp') ||
-            fn.endsWith('.docx') ||
-            fn.endsWith('.xlsx')
-          )
+          const ext = fn.slice(fn.lastIndexOf('.'))
+          return !BLOCKED_ATTACHMENT_EXTENSIONS.has(ext)
         })
         setDocuments(compatibleDocs)
         // Todos os documentos compatíveis vêm marcados; indisponíveis saem da seleção na verificação

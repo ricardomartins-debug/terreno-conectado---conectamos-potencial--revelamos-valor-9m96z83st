@@ -55,17 +55,30 @@ routerAdd('POST', '/backend/v1/partner-portal/manage-user', (e) => {
       existingUser = null
     }
 
+    // Regra geral: um e-mail = um único login. Se o e-mail já tem usuário,
+    // NUNCA criamos um segundo cadastro — apenas vincula (o que muda é o papel/vínculo).
+    let linkedExisting = 'none'
     if (existingUser) {
-      if (existingUser.id !== partnerRecord.getString('user_id')) {
-        return e.json(400, { message: 'Este e-mail já está em uso por outro usuário' })
+      const existingRole = existingUser.getString('role')
+      if (existingRole === 'parceiro' || existingUser.id === partnerRecord.getString('user_id')) {
+        // Já é login de parceiro: (re)vincula ao parceiro atual
+        if (password) {
+          existingUser.setPassword(password)
+        }
+        existingUser.set('name', partnerRecord.getString('name'))
+        existingUser.set('role', 'parceiro')
+        existingUser.set('partner_id', partnerRecord.id)
+        existingUser.set('is_active', true)
+        existingUser.setVerified(true)
+        e.app.save(existingUser)
+        linkedExisting = 'partner'
+      } else {
+        // E-mail de membro da equipe: mantém o papel da equipe e apenas vincula
+        // o login existente ao parceiro (partners.user_id), sem tocar no usuário
+        existingUser.setVerified(true)
+        e.app.save(existingUser)
+        linkedExisting = 'team'
       }
-      existingUser.setPassword(password)
-      existingUser.set('name', partnerRecord.getString('name'))
-      existingUser.set('role', 'parceiro')
-      existingUser.set('partner_id', partnerRecord.id)
-      existingUser.set('is_active', true)
-      existingUser.setVerified(true)
-      e.app.save(existingUser)
     } else {
       const newUser = new Record(usersCol)
       newUser.setEmail(email)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T20:36:05.310Z",
+  "generatedAt": "2026-11-19T20:56:24.034Z",
   "collections": [
     {
       "name": "users",
@@ -29,19 +29,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "phone",
@@ -54,13 +49,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "admin",
-            "gestor",
-            "colaborador",
-            "consulta",
-            "parceiro"
-          ]
+          "selectValues": ["admin", "gestor", "colaborador", "consulta", "parceiro"]
         },
         {
           "name": "partner_id",
@@ -138,24 +127,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_stages_order ON stages (order)"
-      ]
+      "indexes": ["CREATE INDEX idx_stages_order ON stages (order)"]
     },
     {
       "name": "lands",
@@ -541,19 +523,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "cadastro_origem",
@@ -653,24 +630,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_land_docs_land ON land_documents (land_id)"
-      ]
+      "indexes": ["CREATE INDEX idx_land_docs_land ON land_documents (land_id)"]
     },
     {
       "name": "land_history",
@@ -738,19 +708,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -828,24 +793,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_land_proposals_land ON land_proposals (land_id, created DESC)"
-      ]
+      "indexes": ["CREATE INDEX idx_land_proposals_land ON land_proposals (land_id, created DESC)"]
     },
     {
       "name": "land_tasks",
@@ -924,19 +882,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -978,24 +931,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE UNIQUE INDEX idx_settings_key ON settings_crm (key)"
-      ]
+      "indexes": ["CREATE UNIQUE INDEX idx_settings_key ON settings_crm (key)"]
     },
     {
       "name": "partners",
@@ -1080,11 +1026,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "view",
-            "comment",
-            "attach"
-          ]
+          "selectValues": ["view", "comment", "attach"]
         },
         {
           "name": "allowed_stages",
@@ -1109,19 +1051,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "creci",
@@ -1279,11 +1216,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": [
-            "enviado",
-            "falha",
-            "pendente"
-          ]
+          "selectValues": ["enviado", "falha", "pendente"]
         },
         {
           "name": "provider_message_id",
@@ -1308,19 +1241,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -1358,11 +1286,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": [
-            "Polygon",
-            "LineString",
-            "Point"
-          ]
+          "selectValues": ["Polygon", "LineString", "Point"]
         },
         {
           "name": "geometry",
@@ -1393,10 +1317,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "draw",
-            "import"
-          ]
+          "selectValues": ["draw", "import"]
         },
         {
           "name": "notes",
@@ -1415,24 +1336,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_geo_features_land ON geo_features (land_id)"
-      ]
+      "indexes": ["CREATE INDEX idx_geo_features_land ON geo_features (land_id)"]
     },
     {
       "name": "geo_files",
@@ -1487,11 +1401,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "kml",
-            "kmz",
-            "geojson"
-          ]
+          "selectValues": ["kml", "kmz", "geojson"]
         },
         {
           "name": "notes",
@@ -1510,24 +1420,17 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": [
-        "CREATE INDEX idx_geo_files_land ON geo_files (land_id)"
-      ]
+      "indexes": ["CREATE INDEX idx_geo_files_land ON geo_files (land_id)"]
     },
     {
       "name": "developments",
@@ -1605,12 +1508,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "lancamento",
-            "em_obras",
-            "pronto",
-            "futuro_lancamento"
-          ]
+          "selectValues": ["lancamento", "em_obras", "pronto", "futuro_lancamento"]
         },
         {
           "name": "launch_year",
@@ -1647,32 +1545,21 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
           "name": "region",
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "Norte",
-            "Sul",
-            "Leste",
-            "Oeste",
-            "Centro"
-          ]
+          "selectValues": ["Norte", "Sul", "Leste", "Oeste", "Centro"]
         }
       ],
       "indexes": [
@@ -1716,11 +1603,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": [
-            "manual",
-            "import_csv",
-            "import_excel"
-          ]
+          "selectValues": ["manual", "import_csv", "import_excel"]
         },
         {
           "name": "source_file_name",
@@ -1757,19 +1640,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [
@@ -1829,19 +1707,14 @@
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate"
-          ]
+          "autodateTriggers": ["onCreate"]
         },
         {
           "name": "updated",
           "type": "autodate",
           "required": false,
           "system": false,
-          "autodateTriggers": [
-            "onCreate",
-            "onUpdate"
-          ]
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [

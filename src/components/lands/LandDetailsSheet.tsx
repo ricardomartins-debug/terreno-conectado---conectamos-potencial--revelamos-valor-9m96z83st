@@ -28,6 +28,8 @@ import { LandProposalsTab } from './LandProposalsTab'
 import { LandHistoryTab } from './LandHistoryTab'
 import { LandEmailHistoryTab } from './LandEmailHistoryTab'
 import { LandTasksTab } from './LandTasksTab'
+import { LandVisualizationTab } from './visualization/LandVisualizationTab'
+import { Wand2 } from 'lucide-react'
 import { LandAgendaSection } from '@/components/agenda/LandAgendaSection'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -375,6 +377,14 @@ export function LandDetailsSheet({
                   <Mail className="w-3.5 h-3.5" /> Envios de E-mail
                 </TabsTrigger>
               )}
+              {!isPartner && (
+                <TabsTrigger
+                  value="visualization"
+                  className="data-[state=active]:bg-slate-100 text-xs font-semibold gap-1.5 h-8"
+                >
+                  <Wand2 className="w-3.5 h-3.5" /> Visualização
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -707,6 +717,13 @@ export function LandDetailsSheet({
                   canSendEmail={(user?.role === 'admin' || user?.role === 'gestor') && !isPartner}
                   onOpenSendModal={onSendEmail ? () => onSendEmail(land) : undefined}
                 />
+              </TabsContent>
+            )}
+
+            {/* ABA 7: KIT DE VISUALIZAÇÃO DO TERRENO (Apenas Equipe Interna) */}
+            {!isPartner && (
+              <TabsContent value="visualization" className="mt-0">
+                <LandVisualizationTab land={land} />
               </TabsContent>
             )}
           </div>

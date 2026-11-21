@@ -1,8 +1,8 @@
-// Modal "Tipologias e Estoque Mensal" — Etapa 1 do "Mercado v2".
-// Mostra as tipologias (nome, dormitórios, área) de um empreendimento e o
-// estoque/preço por mês de cada uma, lendo de development_typologies e
-// development_typology_monthly. Somente leitura (dados brutos — os KPIs são
-// calculados na Etapa 2).
+// Modal "Tipologias e Estoque Mensal" — Etapa 1 do "Mercado v2" + KPIs da Etapa 2.
+// Mostra as tipologias (nome, dormitórios, área) de um empreendimento, o
+// estoque/preço por mês de cada uma (dados brutos) e o R$/m² por tipologia
+// calculado no BACKEND (pb_hooks) pela area_base do perfil — apartamento nunca
+// é misturado com lote (NBR 12721: area_origem 'total' → varanda nunca 2x).
 import { useEffect, useState } from 'react'
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -21,15 +22,22 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Archive, Layers } from 'lucide-react'
+import { AlertTriangle, Archive, Layers } from 'lucide-react'
 import type { Development, TypologyMonthlyRecord, TypologyRecord } from '@/types/market'
 import { typologyService, typologyMonthlyService } from '@/services/typologyService'
+import {
+  fetchMarketKpis,
+  type DevelopmentKpis,
+  type TypologyKpi,
+} from '@/services/marketKpiService'
 import { formatCurrency } from '@/lib/formatters'
 
 interface TypologiesDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   development: Development | null
+  includeStale: boolean
+  onIncludeStaleChange: (v: boolean) => void
 }
 
 const MONTH_LABELS = [
@@ -58,10 +66,23 @@ function formatArea(area?: number): string {
   return `${area.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`
 }
 
-export function TypologiesDialog({ open, onOpenChange, development }: TypologiesDialogProps) {
+function formatValorM2(v: number | null | undefined): string {
+  if (v === null || v === undefined || isNaN(v) || v <= 0) return '—'
+  return `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`
+}
+
+export function TypologiesDialog({
+  open,
+  onOpenChange,
+  development,
+  includeStale,
+  onIncludeStaleChange,
+}: TypologiesDialogProps) {
   const [loading, setLoading] = useState(false)
   const [typologies, setTypologies] = useState<TypologyRecord[]>([])
   const [monthlyByTyp, setMonthlyByTyp] = useState<Record<string, TypologyMonthlyRecord[]>>({})
+  const [devKpis, setDevKpis] = useState<DevelopmentKpis | null>(null)
+  const [kpisLoading, setKpisLoading] = useState(false)
 
   useEffect(() => {
     if (!open || !development) return
@@ -92,6 +113,33 @@ export function TypologiesDialog({ open, onOpenChange, development }: Typologies
     }
   }, [open, development])
 
+  // KPIs por tipologia — calculados SEMPRE no backend
+  useEffect(() => {
+    if (!open || !development) return
+    let cancelled = false
+    setKpisLoading(true)
+    ;(async () => {
+      try {
+        const res = await fetchMarketKpis({
+          developmentId: development.id,
+          includeStale,
+        })
+        if (!cancelled) setDevKpis(res.developments[development.id] || null)
+      } catch (e) {
+        console.error('Falha ao calcular KPIs', e)
+        if (!cancelled) setDevKpis(null)
+      } finally {
+        if (!cancelled) setKpisLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [open, development, includeStale])
+
+  const kpiByTyp = new Map<string, TypologyKpi>()
+  if (devKpis) for (const t of devKpis.typologies) kpiByTyp.set(t.id, t)
+
   const archivedCount = typologies.filter((t) => t.is_archived).length
 
   return (
@@ -103,10 +151,72 @@ export function TypologiesDialog({ open, onOpenChange, development }: Typologies
             Tipologias — {development?.name || ''}
           </DialogTitle>
           <DialogDescription>
-            Planta por tipologia e estoque/preço por mês (dados brutos da tabela de vendas).
-            Derivados (R$/m², VSO, deságio) são calculados na análise de mercado.
+            Planta por tipologia, estoque/preço por mês (dados brutos) e R$/m² por tipologia
+            calculado pela área base do perfil.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Defasagem e toggle de inclusão */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-amber-50/60 dark:bg-amber-950/20 px-3 py-2">
+          <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+            {kpisLoading
+              ? 'Calculando métricas…'
+              : devKpis && devKpis.is_stale
+                ? 'Dados defasados: linha mensal mais recente tem mais de 90 dias — excluída da consolidação.'
+                : 'Cálculo considera tipologias com registro mensal dos últimos 90 dias.'}
+          </p>
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <Switch
+              id="typ-include-stale"
+              checked={includeStale}
+              onCheckedChange={onIncludeStaleChange}
+            />
+            <label htmlFor="typ-include-stale" className="cursor-pointer select-none">
+              Incluir defasados
+            </label>
+          </div>
+        </div>
+
+        {/* KPIs consolidados do empreendimento (backend) */}
+        {devKpis && devKpis.has_active_data ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              {
+                label: 'VGV em oferta',
+                value:
+                  devKpis.kpis.vgv_oferta !== null ? formatCurrency(devKpis.kpis.vgv_oferta) : '—',
+              },
+              {
+                label: 'VSO do mês',
+                value:
+                  devKpis.kpis.vso_mes !== null
+                    ? `${devKpis.kpis.vso_mes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+                    : '—',
+              },
+              {
+                label: 'R$/m² médio',
+                value: formatValorM2(devKpis.kpis.valor_m2_medio),
+              },
+              {
+                label: 'Deságio médio',
+                value:
+                  devKpis.kpis.desagio_medio_pct !== null
+                    ? `${devKpis.kpis.desagio_medio_pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+                    : '—',
+              },
+            ].map((item) => (
+              <div key={item.label} className="rounded-md border bg-muted/30 px-2.5 py-1.5">
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  {item.label}
+                </p>
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         <ScrollArea className="flex-1 min-h-0 -mx-2 px-2">
           {loading ? (
@@ -120,6 +230,7 @@ export function TypologiesDialog({ open, onOpenChange, development }: Typologies
             <div className="space-y-6 py-2">
               {typologies.map((typ) => {
                 const monthly = monthlyByTyp[typ.id] || []
+                const kpi = kpiByTyp.get(typ.id)
                 return (
                   <div key={typ.id} className="rounded-lg border">
                     <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
@@ -152,6 +263,54 @@ export function TypologiesDialog({ open, onOpenChange, development }: Typologies
                         {typ.unidades_total || 0} un.
                       </span>
                     </div>
+
+                    {kpi ? (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-1.5 text-xs">
+                        <span className="text-muted-foreground">
+                          Área base (
+                          {kpi.perfil === 'lote'
+                            ? 'lote'
+                            : typ.area_origem === 'total'
+                              ? 'apto, book inclui varanda'
+                              : 'apto'}
+                          ):
+                          <span className="ml-1 font-medium text-slate-700 dark:text-slate-200">
+                            {formatArea(kpi.area_base)}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground">
+                          R$/m²:
+                          <span className="ml-1 font-semibold text-brand-terracota">
+                            {formatValorM2(kpi.valor_m2)}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground">
+                          VGV tipologia:
+                          <span className="ml-1 font-medium text-slate-700 dark:text-slate-200">
+                            {kpi.vgv_tipologia !== null ? formatCurrency(kpi.vgv_tipologia) : '—'}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground">
+                          VSO:
+                          <span className="ml-1 font-medium text-slate-700 dark:text-slate-200">
+                            {kpi.vso !== null
+                              ? `${kpi.vso.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+                              : '—'}
+                          </span>
+                        </span>
+                        {kpi.is_stale ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            <AlertTriangle className="h-3 w-3" />
+                            defasado ({kpi.days_old !== null ? `${kpi.days_old} dias` : 's/ data'})
+                            {!kpi.included ? ' — fora da consolidação' : ' — incluído'}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : kpisLoading ? (
+                      <div className="border-b px-3 py-1.5 text-xs text-muted-foreground">
+                        Calculando métricas da tipologia…
+                      </div>
+                    ) : null}
 
                     <Table>
                       <TableHeader>

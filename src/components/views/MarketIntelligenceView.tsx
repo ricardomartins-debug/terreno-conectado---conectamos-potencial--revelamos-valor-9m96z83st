@@ -32,7 +32,9 @@ import {
   Layers,
   Calendar,
   AlertCircle,
+  History,
 } from 'lucide-react'
+import { Switch } from '@/components/ui/switch'
 import type {
   Development,
   DevelopmentSalesTable,
@@ -54,6 +56,8 @@ import { TypologiesDialog } from '@/components/market/TypologiesDialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryBadge } from '@/components/market/CategoryColorBadge'
+import { fetchMarketKpis, type DevelopmentKpis } from '@/services/marketKpiService'
+import { DevKpiCell } from '@/components/market/DevKpiCell'
 
 interface MarketIntelligenceViewProps {
   onOpenMapWithCoordinates?: (lat: number, lng: number, name: string) => void
@@ -114,6 +118,29 @@ export function MarketIntelligenceView({
 
   // Categorias padrão — chave única de cores em developmentCategoryColors
   const defaultCategories = useMemo(() => Object.keys(DEVELOPMENT_CATEGORY_COLORS), [])
+
+  // ---- KPIs do Mercado v2 (Etapa 2) — sempre calculados no backend ----
+  const [includeStale, setIncludeStale] = useState(false)
+  const [kpiMap, setKpiMap] = useState<Record<string, DevelopmentKpis>>({})
+  const [kpisLoading, setKpisLoading] = useState(false)
+  // Incrementa após import/salvamento de tabelas para recalcular os KPIs
+  const [kpiEpoch, setKpiEpoch] = useState(0)
+
+  const loadKpis = useCallback(async () => {
+    setKpisLoading(true)
+    try {
+      const res = await fetchMarketKpis({ includeStale })
+      setKpiMap(res.developments || {})
+    } catch (e) {
+      console.error('Falha ao calcular KPIs de mercado', e)
+    } finally {
+      setKpisLoading(false)
+    }
+  }, [includeStale])
+
+  useEffect(() => {
+    loadKpis()
+  }, [loadKpis, kpiEpoch])
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -245,6 +272,7 @@ export function MarketIntelligenceView({
         variant: 'destructive',
       })
     }
+    setKpiEpoch((v) => v + 1)
     return created
   }
 
@@ -350,6 +378,7 @@ export function MarketIntelligenceView({
     } catch (e) {
       console.error('Falha ao gravar tipologias do import', e)
     }
+    setKpiEpoch((v) => v + 1)
 
     // Atualiza estado local
     if (!payload.existingDevelopmentId) {
@@ -506,6 +535,14 @@ export function MarketIntelligenceView({
             </Select>
           </div>
 
+          {/* Toggle: incluir dados defasados (>90 dias) na consolidação dos KPIs */}
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <Switch id="include-stale" checked={includeStale} onCheckedChange={setIncludeStale} />
+            <label htmlFor="include-stale" className="cursor-pointer select-none">
+              Incluir empreendimentos com dados defasados (&gt;90 dias) nos KPIs
+            </label>
+          </div>
+
           {/* Tabela de Empreendimentos */}
           <Card className="border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
@@ -518,6 +555,7 @@ export function MarketIntelligenceView({
                     <TableHead className="w-[130px] text-xs">Estágio</TableHead>
                     <TableHead className="w-[140px] text-xs">Tabela de Vendas</TableHead>
                     <TableHead className="w-[110px] text-xs">Tipologias</TableHead>
+                    <TableHead className="w-[170px] text-xs">Mercado (KPIs)</TableHead>
                     <TableHead className="w-[120px] text-xs">Mapa</TableHead>
                     <TableHead className="w-[100px] text-xs text-right">Ações</TableHead>
                   </TableRow>
@@ -525,13 +563,13 @@ export function MarketIntelligenceView({
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                      <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
                         Carregando empreendimentos...
                       </TableCell>
                     </TableRow>
                   ) : filteredDevelopments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
+                      <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-500">
                         Nenhum empreendimento encontrado para os filtros selecionados.
                       </TableCell>
                     </TableRow>
@@ -660,6 +698,19 @@ export function MarketIntelligenceView({
                             </Button>
                           </TableCell>
 
+                          {/* Mercado (KPIs) — calculados no backend (Etapa 2 Mercado v2) */}
+                          <TableCell>
+                            <DevKpiCell
+                              kpis={kpiMap[dev.id]}
+                              loading={kpisLoading}
+                              includeStale={includeStale}
+                              onOpenTypologies={() => {
+                                setSelectedDevForTypologies(dev)
+                                setTypologiesDialogOpen(true)
+                              }}
+                            />
+                          </TableCell>
+
                           {/* Mapa */}
                           <TableCell>
                             {dev.lat && dev.lng ? (
@@ -750,11 +801,13 @@ export function MarketIntelligenceView({
         onOpenMapWithCoordinates={onOpenMapWithCoordinates}
       />
 
-      {/* Modal de Tipologias e Estoque Mensal (Etapa 1 Mercado v2) */}
+      {/* Modal de Tipologias e Estoque Mensal (Etapas 1 e 2 do Mercado v2) */}
       <TypologiesDialog
         open={typologiesDialogOpen}
         onOpenChange={setTypologiesDialogOpen}
         development={selectedDevForTypologies}
+        includeStale={includeStale}
+        onIncludeStaleChange={setIncludeStale}
       />
 
       {/* Modal de Gestão de Tabelas de Vendas */}

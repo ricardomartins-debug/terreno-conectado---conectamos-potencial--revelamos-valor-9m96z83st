@@ -89,10 +89,12 @@ export default function Index() {
   }
 
   // Coordenadas pendentes para o mapa (ao clicar em "Ver no mapa" a partir da Inteligência de Mercado)
+  // devId opcional: quando presente, o mapa também abre o popup do pin do empreendimento.
   const [targetMapLocation, setTargetMapLocation] = useState<{
     lat: number
     lng: number
     name: string
+    devId?: string
   } | null>(null)
 
   // Carregar dados centrais
@@ -264,6 +266,8 @@ export default function Index() {
               onSelectDevelopment={() => {
                 setCurrentTab('market_intelligence')
               }}
+              focusTarget={targetMapLocation}
+              onFocusTargetConsumed={() => setTargetMapLocation(null)}
             />
           </div>
         )}
@@ -276,8 +280,8 @@ export default function Index() {
         >
           {currentTab === 'market_intelligence' && !isPartner && (
             <MarketIntelligenceView
-              onOpenMapWithCoordinates={(lat, lng, name) => {
-                setTargetMapLocation({ lat, lng, name })
+              onOpenMapWithCoordinates={(lat, lng, name, devId) => {
+                setTargetMapLocation({ lat, lng, name, devId })
                 setCurrentTab('lands_map')
               }}
               onNavigateToMap={() => {

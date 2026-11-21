@@ -73,6 +73,13 @@ import 'leaflet/dist/leaflet.css'
 import '@/styles/geoman.css'
 import '@/styles/mapTheme.css'
 
+interface MapViewFocusTarget {
+  lat: number
+  lng: number
+  name?: string
+  devId?: string
+}
+
 interface MapViewProps {
   lands: Land[]
   stages: Stage[]
@@ -80,6 +87,10 @@ interface MapViewProps {
   onNavigateToLand?: (land: Land) => void
   onOpenNewLand: (geom: PendingMapGeometry) => void
   onSelectDevelopment?: (dev: Development) => void
+  /** Alvo vindo da Inteligência de Mercado: centraliza e abre o popup do pin */
+  focusTarget?: MapViewFocusTarget | null
+  /** Chamado quando o foco foi aplicado (para o pai limpar o alvo) */
+  onFocusTargetConsumed?: () => void
 }
 
 const DEFAULT_CENTER: [number, number] = [-15.7942, -47.8822] // Brasília
@@ -99,6 +110,8 @@ export function MapView({
   onNavigateToLand,
   onOpenNewLand,
   onSelectDevelopment,
+  focusTarget,
+  onFocusTargetConsumed,
 }: MapViewProps) {
   const { canEdit, isPartner } = useAuth()
   const canDraw = canEdit && !isPartner
@@ -1219,6 +1232,61 @@ export function MapView({
       }
     }
   }
+
+  // ---- Foco vindo da Inteligência de Mercado (clique no card do empreendimento) ----
+  // Aplica o alvo quando o mapa está pronto: centraliza nas coordenadas com
+  // zoom de entorno imediato (16), garante a camada de empreendimentos ativa,
+  // alinha o filtro de categoria com o produto principal do alvo e abre o
+  // popup do pin. Os pins podem ainda não existir (dados chegando async), então
+  // o popup é aberto com retentativas até o marcador existir.
+  const focusTargetConsumedRef = useRef(false)
+  useEffect(() => {
+    if (!focusTarget) return
+    if (!mapReady || !mapRef.current) return
+    if (focusTargetConsumedRef.current) return
+    focusTargetConsumedRef.current = true
+
+    const target = focusTarget
+    const map = mapRef.current
+
+    // 1) Centraliza no empreendimento com zoom de entorno imediato
+    map.invalidateSize()
+    map.setView([target.lat, target.lng], 16)
+
+    // 2) Garante camada de empreendimentos ativa e filtro coerente com o alvo
+    if (!showDevelopments) setShowDevelopments(true)
+    if (target.devId && selectedDevCategory !== 'all') {
+      const cats = devCategoriesMap.get(target.devId)
+      const mainCat =
+        devMainCategoryMap.get(target.devId) || (cats ? Array.from(cats)[0] : '') || ''
+      // Alinha o filtro com a categoria principal do alvo; sem categoria
+      // conhecida, limpa o filtro para o pin do alvo não ficar oculto.
+      if (mainCat && selectedDevCategory !== mainCat) {
+        setSelectedDevCategory(mainCat)
+      } else if (!mainCat) {
+        setSelectedDevCategory('all')
+      }
+    }
+
+    // 3) Abre o popup do pin (com retentativas — markers podem ainda não existir)
+    if (target.devId) {
+      let attempts = 0
+      const tryOpen = () => {
+        const mk = devMarkersRef.current.get(target.devId!)
+        if (mk) {
+          mk.openPopup()
+          return
+        }
+        if (attempts++ < 20) setTimeout(tryOpen, 150)
+      }
+      setTimeout(tryOpen, 250)
+    }
+
+    onFocusTargetConsumed?.()
+    // Dependências mínimas de propósito: o alvo é aplicado uma única vez
+    // (estado atual lido no momento da aplicação).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTarget, mapReady])
 
   // Nome + metragem (m²) na etiqueta do elemento importado/desenhado
   function featureLabel(f: GeoFeatureRecord): string {

@@ -61,7 +61,7 @@ import { DevKpiCell } from '@/components/market/DevKpiCell'
 import { formatDeliveryDate } from '@/lib/formatters'
 
 interface MarketIntelligenceViewProps {
-  onOpenMapWithCoordinates?: (lat: number, lng: number, name: string) => void
+  onOpenMapWithCoordinates?: (lat: number, lng: number, name: string, devId?: string) => void
   onNavigateToMap?: () => void
 }
 
@@ -583,13 +583,26 @@ export function MarketIntelligenceView({
                       return (
                         <TableRow
                           key={dev.id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          className={
+                            dev.lat && dev.lng
+                              ? 'hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          }
+                          title={dev.lat && dev.lng ? 'Abrir no Mapa de Terrenos' : undefined}
+                          onClick={() => {
+                            // Clique no card inteiro: leva ao mapa centralizado
+                            // no empreendimento (quando ele tem coordenadas).
+                            if (dev.lat && dev.lng && onOpenMapWithCoordinates) {
+                              onOpenMapWithCoordinates(dev.lat, dev.lng, dev.name, dev.id)
+                            }
+                          }}
                         >
                           {/* Nome — clique abre a Tabela de Vendas do empreendimento */}
                           <TableCell
                             className="font-semibold text-slate-900 dark:text-slate-100 cursor-pointer hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
                             title="Abrir tabela de vendas"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation()
                               setSelectedDevForTables(dev)
                               setTableModalOpen(true)
                             }}
@@ -668,7 +681,8 @@ export function MarketIntelligenceView({
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setSelectedDevForTables(dev)
                                 setTableModalOpen(true)
                               }}
@@ -697,7 +711,8 @@ export function MarketIntelligenceView({
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setSelectedDevForTypologies(dev)
                                 setTypologiesDialogOpen(true)
                               }}
@@ -728,9 +743,10 @@ export function MarketIntelligenceView({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation()
                                   if (onOpenMapWithCoordinates && dev.lat && dev.lng) {
-                                    onOpenMapWithCoordinates(dev.lat, dev.lng, dev.name)
+                                    onOpenMapWithCoordinates(dev.lat, dev.lng, dev.name, dev.id)
                                   }
                                 }}
                                 className="h-7 text-xs gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 p-1"
@@ -749,7 +765,8 @@ export function MarketIntelligenceView({
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation()
                                   setSelectedDevForEdit(dev)
                                   setDevModalOpen(true)
                                 }}
@@ -762,7 +779,10 @@ export function MarketIntelligenceView({
                               {canEdit && (
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteDevelopment(dev.id, dev.name)}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    void handleDeleteDevelopment(dev.id, dev.name)
+                                  }}
                                   className="p-1.5 text-slate-400 hover:text-red-600 transition-colors"
                                   title="Excluir empreendimento"
                                 >

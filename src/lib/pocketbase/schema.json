@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-21T20:05:43.612Z",
+  "generatedAt": "2026-11-21T20:22:39.410Z",
   "collections": [
     {
       "name": "users",
@@ -1721,6 +1721,235 @@
         "CREATE UNIQUE INDEX idx_municipalities_name_uf ON municipalities (name, uf)",
         "CREATE INDEX idx_municipalities_uf ON municipalities (uf)",
         "CREATE INDEX idx_municipalities_population ON municipalities (population)"
+      ]
+    },
+    {
+      "name": "development_typologies",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "view": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "development_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "developments"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dormitorios",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "suites",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vagas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_coberta",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_varanda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_descoberta",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_terreno",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_origem",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["coberta", "total"]
+        },
+        {
+          "name": "unidades_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_archived",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "archived_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "archived_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_dev_typologies_dev ON development_typologies (development_id)",
+        "CREATE INDEX idx_dev_typologies_name ON development_typologies (development_id, name)",
+        "CREATE UNIQUE INDEX idx_dev_typologies_dev_name ON development_typologies (development_id, name)"
+      ]
+    },
+    {
+      "name": "development_typology_monthly",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "view": "@request.auth.id != '' && @request.auth.role != 'parceiro'",
+        "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
+        "delete": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'"
+      },
+      "fields": [
+        {
+          "name": "typology_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "development_typologies"
+        },
+        {
+          "name": "mes_referencia",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "preco_tabela",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ticket_liquido",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "estoque",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vendas_mes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lancadas_mes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "distratos_mes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_hash",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_file_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_archived",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "archived_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "archived_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_typology_monthly_source ON development_typology_monthly (typology_id, mes_referencia, source_hash)",
+        "CREATE INDEX idx_typology_monthly_hash ON development_typology_monthly (source_hash)",
+        "CREATE INDEX idx_typology_monthly_typ ON development_typology_monthly (typology_id, mes_referencia)"
       ]
     }
   ]

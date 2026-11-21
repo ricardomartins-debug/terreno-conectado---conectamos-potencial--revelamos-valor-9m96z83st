@@ -174,8 +174,6 @@ export async function importSalesTableUnits(
   const sourceHash = computeUnitsHash(options.units)
   const monthlyCol = pb.collection('development_typology_monthly')
   const typologiesCol = pb.collection('development_typologies')
-  void sourceTableId
-  void sourceFileName
 
   // Idempotência: já existe registro mensal ATIVO desta fonte+conteúdo?
   // (mesma planilha reimportada → nada a fazer)

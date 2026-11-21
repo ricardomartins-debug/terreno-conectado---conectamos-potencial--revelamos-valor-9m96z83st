@@ -66,15 +66,17 @@ migrate(
         indexes: [
           'CREATE INDEX idx_dev_typologies_dev ON development_typologies (development_id)',
           'CREATE INDEX idx_dev_typologies_name ON development_typologies (development_id, name)',
+          'CREATE UNIQUE INDEX idx_dev_typologies_dev_name ON development_typologies (development_id, name)',
         ],
       })
       app.save(typCol)
     }
 
     // 2. development_typology_monthly — série mensal por tipologia.
-    // Registro único por (typology_id, mes_referencia) entre os ATIVOS:
-    // índice único parcial (is_archived = 0) — registros arquivados podem
-    // coexistir para preservar histórico de fontes anteriores.
+    // Unicidade por (typology_id, mes_referencia) entre os ATIVOS é garantida
+    // NO NÍVEL DA APLICAÇÃO (arquiva-antes-de-inserir — PocketBase não tem
+    // índice único parcial confiável aqui). O índice único do banco inclui
+    // source_hash, permitindo histórico de fontes anteriores arquivado.
     let monthlyCol = null
     try {
       monthlyCol = app.findCollectionByNameOrId('development_typology_monthly')
@@ -118,8 +120,9 @@ migrate(
           { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
         ],
         indexes: [
-          'CREATE UNIQUE INDEX idx_typology_monthly_active ON development_typology_monthly (typology_id, mes_referencia) WHERE is_archived = 0',
+          'CREATE UNIQUE INDEX idx_typology_monthly_source ON development_typology_monthly (typology_id, mes_referencia, source_hash)',
           'CREATE INDEX idx_typology_monthly_hash ON development_typology_monthly (source_hash)',
+          'CREATE INDEX idx_typology_monthly_typ ON development_typology_monthly (typology_id, mes_referencia)',
         ],
       })
       app.save(monthlyCol)
@@ -195,7 +198,7 @@ migrate(
           app.save(typ)
         }
 
-        const typId = typ.getId()
+        const typId = typ.id
         const count = gUnits.length
         if (!maxCountByTyp[typId] || maxCountByTyp[typId] < count) maxCountByTyp[typId] = count
 
@@ -255,7 +258,7 @@ migrate(
         rec.set('estoque', estoque)
         rec.set('vendas_mes', vendas)
         rec.set('lancadas_mes', isFirstMonth ? count : 0)
-        rec.set('source_hash', 'backfill_' + table.getId())
+        rec.set('source_hash', 'backfill_' + table.id)
         rec.set('source_file_name', table.getString('source_file_name'))
         rec.set('is_archived', false)
         app.save(rec)

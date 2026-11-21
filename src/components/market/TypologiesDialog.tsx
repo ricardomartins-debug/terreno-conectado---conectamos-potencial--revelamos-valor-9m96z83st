@@ -21,9 +21,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Archive } from 'lucide-react'
+import { Archive, Layers } from 'lucide-react'
 import type { Development, TypologyMonthlyRecord, TypologyRecord } from '@/types/market'
-import { listTypologies, listTypologyMonthly } from '@/services/typologyService'
+import { typologyService, typologyMonthlyService } from '@/services/typologyService'
 import { formatCurrency } from '@/lib/formatters'
 
 interface TypologiesDialogProps {
@@ -69,10 +69,10 @@ export function TypologiesDialog({ open, onOpenChange, development }: Typologies
     setLoading(true)
     ;(async () => {
       try {
-        const typs = await listTypologies(development.id)
+        const typs = await typologyService.list(development.id, true)
         const active = typs.filter((t) => !t.is_archived)
         const pairs = await Promise.all(
-          active.map(async (t) => [t.id, await listTypologyMonthly(t.id, false)] as const),
+          active.map(async (t) => [t.id, await typologyMonthlyService.list(t.id, false)] as const),
         )
         if (cancelled) return
         setTypologies(active)

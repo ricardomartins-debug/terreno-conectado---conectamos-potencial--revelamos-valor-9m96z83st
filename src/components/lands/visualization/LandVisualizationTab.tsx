@@ -1,9 +1,10 @@
 /* Kit de Visualização do Terreno — aba "Visualização" da ficha do terreno.
-   4 passos: Base (print + Mapa Base), Diagnóstico (9 mapas), Rua/Volumetria
-   (extras + urbanos + biblioteca) e Correções (frases prontas + checklist). */
+   5 passos: Base (print + Mapa Base), Diagnóstico (9 mapas), Rua/Volumetria
+   (urbanos + extras + Arq Street + biblioteca), Correções (frases prontas +
+   checklist) e Prancha e Apresentação (prompts de apoio + exportação). */
 
 import { useMemo, useState } from 'react'
-import { Image as ImageIcon, Map, Building2, Wrench } from 'lucide-react'
+import { Image as ImageIcon, Map, Building2, Wrench, Presentation } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Land } from '@/types/crm'
 import {
@@ -11,8 +12,14 @@ import {
   BASE_PROMPT,
   DIAGNOSIS_PROMPTS,
   STEP3_GROUPS,
+  ARQ_STREET_GROUPS,
+  BOARD_PROMPT_GROUPS,
+  BOARD_QUALITY_CHECKLIST,
+  BOARD_EXPORT_TIPS,
   CHAT_TROUBLESHOOTING as STEP4_TROUBLESHOOTING,
   BOARD_CHECKLIST as STEP4_CHECKLIST,
+  ARQ_STREET_TROUBLESHOOTING,
+  ARQ_STREET_CHECKLIST,
   BOARD_ASSEMBLY_TIPS,
   buildLandContext,
   landSlotDefaults,
@@ -32,15 +39,22 @@ const STEPS = [
   { id: 'diagnostico', label: '2 · Diagnóstico', icon: Map },
   { id: 'rua', label: '3 · Rua/Volumetria', icon: Building2 },
   { id: 'correcoes', label: '4 · Correções', icon: Wrench },
+  { id: 'prancha', label: '5 · Prancha e Apresentação', icon: Presentation },
 ] as const
 
 type StepId = (typeof STEPS)[number]['id']
+
+function groupPromptCount(groups: { prompts: unknown[] }[]): number {
+  return groups.reduce((acc, g) => acc + g.prompts.length, 0)
+}
 
 function totalPromptCount(): number {
   return (
     1 + // Mapa Base
     DIAGNOSIS_PROMPTS.length +
-    STEP3_GROUPS.reduce((acc, g) => acc + g.prompts.length, 0)
+    groupPromptCount(STEP3_GROUPS) +
+    groupPromptCount(ARQ_STREET_GROUPS) +
+    groupPromptCount(BOARD_PROMPT_GROUPS)
   )
 }
 
@@ -86,7 +100,7 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
       for (const p of DIAGNOSIS_PROMPTS) {
         if (p.slots?.length) initial[p.id] = promptSlotDefaults(p)
       }
-      for (const g of STEP3_GROUPS) {
+      for (const g of [...STEP3_GROUPS, ...ARQ_STREET_GROUPS, ...BOARD_PROMPT_GROUPS]) {
         for (const p of g.prompts) {
           if (p.slots?.length) initial[p.id] = promptSlotDefaults(p)
         }
@@ -124,7 +138,7 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
         </div>
       </div>
 
-      {/* Navegação dos 4 passos */}
+      {/* Navegação dos 5 passos */}
       <div className="flex flex-wrap gap-2">
         {STEPS.map(({ id, label, icon: Icon }) => (
           <button
@@ -192,7 +206,7 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
       {/* PASSO 3 · RUA/VOLUMETRIA */}
       {step === 'rua' && (
         <VisualizationLibrary
-          groups={STEP3_GROUPS}
+          groups={[...STEP3_GROUPS, ...ARQ_STREET_GROUPS]}
           valuesByPrompt={valuesByPrompt}
           onSlotChange={handleSlotChange}
           getValues={(p) => valuesByPrompt[p.id] || {}}
@@ -207,7 +221,22 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
             <p className="text-[11px] text-[#6B675F] mt-0.5">
               Quando algo sair errado, responda no chat com a frase correspondente e gere de novo.
             </p>
-            <div className="mt-3 divide-y divide-[#F0EDE6]">
+            <p className="text-[11px] font-semibold text-[#B4552D] mt-2">
+              Arq Street — quando algo sai errado
+            </p>
+            <div className="mt-1 divide-y divide-[#F0EDE6]">
+              {ARQ_STREET_TROUBLESHOOTING.map((item) => (
+                <div
+                  key={`arq-${item.problem}`}
+                  className="py-2 grid grid-cols-1 sm:grid-cols-[minmax(0,180px)_1fr] gap-1"
+                >
+                  <span className="text-xs font-semibold text-[#1C1C1C]">{item.problem}</span>
+                  <span className="text-xs text-[#6B675F]">{item.solution}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] font-semibold text-[#B4552D] mt-3">Mapas e renders urbanos</p>
+            <div className="mt-1 divide-y divide-[#F0EDE6]">
               {STEP4_TROUBLESHOOTING.map((item) => (
                 <div
                   key={item.problem}
@@ -223,7 +252,7 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
           <section className="rounded-xl border border-[#E2DDD2] bg-white p-4">
             <p className="text-sm font-bold text-[#1C1C1C]">Checklist antes da prancha</p>
             <ul className="mt-2 space-y-1.5">
-              {STEP4_CHECKLIST.map((item) => (
+              {[...new Set([...STEP4_CHECKLIST, ...ARQ_STREET_CHECKLIST])].map((item) => (
                 <li key={item} className="text-xs text-[#6B675F] flex gap-2">
                   <span className="text-[#B4552D] font-bold">✓</span>
                   {item}
@@ -236,6 +265,42 @@ export function LandVisualizationTab({ land }: LandVisualizationTabProps) {
             <p className="text-sm font-bold text-[#1C1C1C]">Montagem da prancha de diagnóstico</p>
             <ul className="mt-2 space-y-1.5">
               {BOARD_ASSEMBLY_TIPS.map((tip) => (
+                <li key={tip} className="text-xs text-[#6B675F] flex gap-2">
+                  <span className="text-[#B4552D] font-bold">·</span>
+                  {tip}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      {/* PASSO 5 · PRANCHA E APRESENTAÇÃO */}
+      {step === 'prancha' && (
+        <div className="space-y-4">
+          <VisualizationLibrary
+            groups={BOARD_PROMPT_GROUPS}
+            valuesByPrompt={valuesByPrompt}
+            onSlotChange={handleSlotChange}
+            getValues={(p) => valuesByPrompt[p.id] || {}}
+          />
+
+          <section className="rounded-xl border border-[#E2DDD2] bg-white p-4">
+            <p className="text-sm font-bold text-[#1C1C1C]">Checklist de qualidade da prancha</p>
+            <ul className="mt-2 space-y-1.5">
+              {BOARD_QUALITY_CHECKLIST.map((item) => (
+                <li key={item} className="text-xs text-[#6B675F] flex gap-2">
+                  <span className="text-[#B4552D] font-bold">✓</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="rounded-xl border border-[#E2DDD2] bg-[#F2EFE8]/70 p-4">
+            <p className="text-sm font-bold text-[#1C1C1C]">Exportar e imprimir</p>
+            <ul className="mt-2 space-y-1.5">
+              {BOARD_EXPORT_TIPS.map((tip) => (
                 <li key={tip} className="text-xs text-[#6B675F] flex gap-2">
                   <span className="text-[#B4552D] font-bold">·</span>
                   {tip}

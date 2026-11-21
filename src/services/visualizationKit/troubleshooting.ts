@@ -3,6 +3,40 @@
 
 import type { TroubleshootingItem } from './promptsBase'
 
+/* Problemas comuns do Arq Street (p. 14, verbatim). */
+export const ARQ_STREET_TROUBLESHOOTING: TroubleshootingItem[] = [
+  {
+    problem: 'A IA criou ou apagou prédios',
+    solution:
+      'Responda: "Mantenha exatamente os mesmos edifícios da imagem original, sem acrescentar nem remover nenhum."',
+  },
+  {
+    problem: 'Mudou o ângulo da câmera',
+    solution: 'Responda: "Use exatamente o mesmo ângulo e enquadramento da imagem enviada."',
+  },
+  {
+    problem: 'Apareceu placa ou texto com letras',
+    solution: 'Responda: "Remova todos os textos e placas legíveis, sem mudar mais nada."',
+  },
+  {
+    problem: 'Diagramas com cores diferentes',
+    solution:
+      'Gere todos na mesma conversa e peça "use exatamente as mesmas cores do diagrama anterior".',
+  },
+  {
+    problem: 'Imagem pequena pra prancha',
+    solution: 'Peça "aumente a resolução desta imagem sem alterar nada".',
+  },
+]
+
+/* Checklist do Arq Street antes de levar pra prancha (p. 14, verbatim). */
+export const ARQ_STREET_CHECKLIST: string[] = [
+  'Mesmos prédios, na mesma posição e altura.',
+  'Largura da pista e das calçadas igual à original.',
+  'Nenhum texto gerado dentro da imagem.',
+  'Mesma IA e mesmo estilo em todas as imagens da prancha.',
+]
+
 export const CHAT_TROUBLESHOOTING: TroubleshootingItem[] = [
   {
     problem: 'A IA criou ou apagou prédios',

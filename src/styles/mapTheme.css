@@ -194,6 +194,24 @@
   color: #b4552d;
 }
 
+/* Sobreposição do mapa: ordem de empilhamento dos marcadores —
+   terreno (0) < inteligência de mercado/região (300) < empreendimento (600).
+   O elemento clicado é sempre o visível: quem está por cima ganha o clique.
+   Dentro de cada ícone apenas o alvo de clique é clicável (pointer-events:auto)
+   — bolhas e visuais decorativos são pointer-events:none para não roubar o
+   clique de quem está por baixo. */
+.region-avg-marker,
+.dev-marker-icon {
+  background: transparent;
+  border: none;
+}
+.dev-marker-icon {
+  z-index: 600 !important;
+}
+.region-avg-marker {
+  z-index: 300 !important;
+}
+
 /* Arraste do alfinete de empreendimento: cursor de "pegar" durante o drag */
 .dev-marker-icon {
   cursor: grab;

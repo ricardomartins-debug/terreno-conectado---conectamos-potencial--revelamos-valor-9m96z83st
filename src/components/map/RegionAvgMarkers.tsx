@@ -9,16 +9,22 @@ import type { RegionAverageMarker } from '@/services/regionAveragesService'
 export const REGION_AVG_MARKER_CLASS = 'region-avg-marker'
 
 export function regionAvgIcon(marker: RegionAverageMarker, allCategoriesCount: number): L.DivIcon {
+  // Todo o ícone tem pointer-events:none e apenas o alvo de clique é clicável:
+  // um disco invisível (56px) cobrindo o círculo tracejado com folga — assim o
+  // anel (visual de 40px) tem área de clique confortável. A bolha de nome de
+  // região (e a bolha de R$/m² do pin, no MapView) é decorativa:
+  // pointer-events:none para nunca roubar o clique do elemento por baixo.
   return L.divIcon({
     className: REGION_AVG_MARKER_CLASS,
     iconSize: [40, 40],
     iconAnchor: [20, 20],
     popupAnchor: [0, -18],
     html: `
-      <div style="position:relative; width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer;">
-        <div style="width:40px; height:40px; border-radius:9999px; background:rgba(180,85,45,0.16); border:2.5px dashed #B4552D; box-shadow:0 0 0 4px rgba(180,85,45,0.10); display:flex; align-items:center; justify-content:center;"></div>
-        <div style="position:absolute; width:20px; height:20px; border-radius:9999px; background:#B4552D; border:2px solid #FFFFFF; box-shadow:0 2px 6px rgba(28,28,28,0.25); display:flex; align-items:center; justify-content:center; color:#fff; font-size:10px; font-weight:800; font-family:sans-serif;">${allCategoriesCount}</div>
-        <div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px dashed #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:800; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15);">${escapeHtml(
+      <div style="position:relative; width:40px; height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; pointer-events:none;">
+        <div style="position:absolute; left:-8px; top:-8px; width:56px; height:56px; border-radius:9999px; pointer-events:auto; cursor:pointer;"></div>
+        <div style="width:40px; height:40px; border-radius:9999px; background:rgba(180,85,45,0.16); border:2.5px dashed #B4552D; box-shadow:0 0 0 4px rgba(180,85,45,0.10); display:flex; align-items:center; justify-content:center; pointer-events:none;"></div>
+        <div style="position:absolute; width:20px; height:20px; border-radius:9999px; background:#B4552D; border:2px solid #FFFFFF; box-shadow:0 2px 6px rgba(28,28,28,0.25); display:flex; align-items:center; justify-content:center; color:#fff; font-size:10px; font-weight:800; font-family:sans-serif; pointer-events:none;">${allCategoriesCount}</div>
+        <div style="position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px dashed #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:800; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15); pointer-events:none;">${escapeHtml(
           marker.region,
         )}</div>
       </div>

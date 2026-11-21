@@ -896,20 +896,27 @@ export function MapView({
           ? `${Math.round(priceSummary!.tableAvgSqm).toLocaleString('pt-BR')}\u00A0R$/m²`
           : 'sem tabela'
 
-        // Ícone customizado de empreendimento: pin índigo/roxo com badge de R$/m²
+        // Ícone customizado de empreendimento: pin com badge de R$/m².
+        // Área de clique maior que o visual: o wrapper tem pointer-events:none
+        // e um disco invisível (pointer-events:auto) centralizado no círculo
+        // amplia o alvo sem roubar clique da área ao redor (bolha/círculo da
+        // inteligência de mercado). O pin fica ACIMA do marco de média
+        // (zIndexOffset 600 > 300), então o elemento clicado é sempre o visível.
         const devIcon = Lm.divIcon({
           className: 'dev-marker-icon',
-          iconSize: [36, 42],
-          iconAnchor: [18, 42],
+          iconSize: [44, 46],
+          iconAnchor: [22, 46],
           popupAnchor: [0, -38],
           html: `
-            <div style="position:relative; width:36px; height:42px; display:flex; flex-direction:column; align-items:center; cursor:pointer;">
+            <div style="position:relative; width:44px; height:46px; display:flex; align-items:flex-end; justify-content:center; cursor:pointer; pointer-events:none;">
+              <div style="position:absolute; left:3px; top:2px; width:38px; height:38px; border-radius:9999px; pointer-events:auto;"></div>
+              <div style="position:relative; width:36px; height:42px; display:flex; flex-direction:column; align-items:center;">
               ${
                 hasPrice
-                  ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:3px; white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px solid #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15);">${escapeHtml(badgeText)}</div>`
+                  ? `<div style="position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:8px; white-space:nowrap; background:#FFFFFF; color:#B4552D; border:1.5px solid #B4552D; border-radius:9999px; padding:2px 8px; font-size:10px; font-weight:700; font-family:monospace; box-shadow:0 2px 8px rgba(28,28,28,0.15); pointer-events:none;">${escapeHtml(badgeText)}</div>`
                   : ''
               }
-              <div style="width:34px; height:34px; border-radius:50%; background:${devCategoryColor}; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease;">
+              <div style="width:34px; height:34px; border-radius:50%; background:${devCategoryColor}; border:2.5px solid #ffffff; box-shadow:0 4px 12px rgba(0,0,0,0.25); display:flex; align-items:center; justify-content:center; color:#ffffff; font-weight:bold; transition:transform 0.15s ease; pointer-events:auto;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
                   <line x1="9" y1="22" x2="9" y2="22.01"></line>
@@ -925,7 +932,8 @@ export function MapView({
                   <line x1="16" y1="14" x2="16" y2="14.01"></line>
                 </svg>
               </div>
-              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid ${devCategoryColor}; margin-top:-2px;"></div>
+              <div style="width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:8px solid ${devCategoryColor}; margin-top:-2px; pointer-events:auto;"></div>
+              </div>
             </div>
           `,
         })
@@ -934,6 +942,7 @@ export function MapView({
           icon: devIcon,
           draggable: canDragDevPins,
           autoPan: true,
+          zIndexOffset: 600,
         })
 
         // Arraste do alfinete (Admin/Gestor/Colaborador): nada muda até

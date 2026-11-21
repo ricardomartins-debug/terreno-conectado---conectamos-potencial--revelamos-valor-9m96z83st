@@ -4,9 +4,12 @@ export { PRINT_INSTRUCTIONS, BASE_PROMPT, GENERAL_TIPS } from './promptsBase'
 export { DIAGNOSIS_PROMPTS } from './promptsDiagnosis'
 export { STEP3_GROUPS } from './promptsUrban'
 export {
+  CHAT_TROUBLESHOOTING,
+  BOARD_CHECKLIST,
+  BOARD_ASSEMBLY_TIPS,
+  /* aliases usados pelo LandVisualizationTab (passo 4) */
   CHAT_TROUBLESHOOTING as STEP4_TROUBLESHOOTING,
   BOARD_CHECKLIST as STEP4_CHECKLIST,
-  BOARD_ASSEMBLY_TIPS,
 } from './troubleshooting'
 export type { PromptSlot, PromptTemplate, TroubleshootingItem } from './promptsBase'
 export type { PromptGroup } from './promptsUrban'

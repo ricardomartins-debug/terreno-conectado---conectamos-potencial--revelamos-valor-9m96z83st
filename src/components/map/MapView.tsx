@@ -51,7 +51,7 @@ import {
   computeDevelopmentPriceSummary,
   type DevelopmentPriceSummary,
 } from '@/services/developmentService'
-import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
+import { formatCurrency, formatCurrencyCompact, formatDeliveryDate } from '@/lib/formatters'
 import { getDevelopmentCategoryColor } from '@/lib/developmentCategoryColors'
 import { DevelopmentsMapLayerControl } from './DevelopmentsMapLayerControl'
 import { saveDevelopmentPosition, type DragConfirmState } from './devMarkerDrag'
@@ -1052,6 +1052,21 @@ export function MapView({
           `
         }
 
+        // Datas de lançamento e previsão de entrega (linhas omitidas quando sem dado)
+        const launchLabel = dev.launch_year ? `Lançamento: ${dev.launch_year}` : ''
+        const deliveryLabel = dev.delivery_date?.trim()
+          ? `Entrega prevista: ${formatDeliveryDate(dev.delivery_date)}`
+          : ''
+        const datesHtml = [launchLabel, deliveryLabel]
+          .filter(Boolean)
+          .map(
+            (label) =>
+              `<div style="display:flex; align-items:center; gap:6px; font-size:11px; color:#595959;">
+                <span style="font-weight:600; color:#1C1C1C;">${escapeHtml(label)}</span>
+              </div>`,
+          )
+          .join('')
+
         const rangeHtml = hasPrice
           ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#595959;">
               <span>Faixa de tabela:</span>
@@ -1093,6 +1108,7 @@ export function MapView({
                   </div>`
                 : ''
             }
+            ${datesHtml ? `<div style="display:flex; flex-direction:column; gap:3px; font-size:11px; color:#595959; margin-bottom:6px;">${datesHtml}</div>` : ''}
             <div style="display:flex; flex-direction:column; gap:3px; font-size:11px; color:#595959; margin-bottom:8px; border-top:1px solid rgba(28,28,28,0.08); padding-top:6px;">
               ${rangeHtml}
             </div>

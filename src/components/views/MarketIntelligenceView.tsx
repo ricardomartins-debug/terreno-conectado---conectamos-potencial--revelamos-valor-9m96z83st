@@ -58,6 +58,7 @@ import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryBadge } from '@/components/market/CategoryColorBadge'
 import { fetchMarketKpis, type DevelopmentKpis } from '@/services/marketKpiService'
 import { DevKpiCell } from '@/components/market/DevKpiCell'
+import { formatDeliveryDate } from '@/lib/formatters'
 
 interface MarketIntelligenceViewProps {
   onOpenMapWithCoordinates?: (lat: number, lng: number, name: string) => void
@@ -615,11 +616,20 @@ export function MarketIntelligenceView({
                             <div className="mt-0.5">
                               <RegionBadge region={dev.region} />
                             </div>
-                            {dev.launch_year && (
-                              <span className="text-[11px] text-slate-400 font-normal">
-                                Ano: {dev.launch_year}
-                              </span>
-                            )}
+                            {(() => {
+                              const deliveryLabel = dev.delivery_date?.trim()
+                                ? formatDeliveryDate(dev.delivery_date)
+                                : ''
+                              if (!dev.launch_year && !deliveryLabel) return null
+                              const parts: string[] = []
+                              if (dev.launch_year) parts.push(`Lançamento: ${dev.launch_year}`)
+                              if (deliveryLabel) parts.push(`Entrega prevista: ${deliveryLabel}`)
+                              return (
+                                <div className="text-[11px] text-slate-500 font-normal mt-0.5">
+                                  {parts.join(' • ')}
+                                </div>
+                              )
+                            })()}
                           </TableCell>
 
                           {/* Construtora */}

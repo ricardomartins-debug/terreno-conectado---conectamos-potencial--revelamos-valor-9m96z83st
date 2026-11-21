@@ -45,7 +45,7 @@ import { DevelopmentPriceSummaryCard } from './DevelopmentPriceSummaryCard'
 import { CategoryBadge } from './CategoryColorBadge'
 import { getMainCategoryOfDevelopment } from '@/lib/developmentCategoryColors'
 import { computeDevelopmentPriceSummary } from '@/services/developmentService'
-import { formatCurrency, formatDateBr } from '@/lib/formatters'
+import { formatCurrency, formatDateBr, formatDeliveryDate } from '@/lib/formatters'
 import { toast } from '@/hooks/use-toast'
 import { CategoryDot } from '@/components/market/CategoryColorBadge'
 
@@ -233,6 +233,16 @@ export function SalesTableManagerModal({
                   {development.neighborhood ? ` • ${development.neighborhood}` : ''}
                   {development.builder ? ` • Construtora: ${development.builder}` : ''}
                 </p>
+                {(development.launch_year || development.delivery_date?.trim()) && (
+                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                    <Calendar className="w-3 h-3 text-slate-400" />
+                    {development.launch_year ? `Lançamento: ${development.launch_year}` : ''}
+                    {development.launch_year && development.delivery_date?.trim() ? ' • ' : ''}
+                    {development.delivery_date?.trim()
+                      ? `Entrega prevista: ${formatDeliveryDate(development.delivery_date)}`
+                      : ''}
+                  </p>
+                )}
                 <div className="mt-1">
                   <CategoryBadge category={mainCategoryOfDev} />
                 </div>

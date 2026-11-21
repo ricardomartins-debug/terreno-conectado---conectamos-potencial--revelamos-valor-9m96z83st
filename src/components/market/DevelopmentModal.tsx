@@ -424,12 +424,21 @@ export function DevelopmentModal({
             </div>
             <div className="space-y-1">
               <Label htmlFor="dev-delivery">Previsão / Data de Entrega</Label>
-              <Input
-                id="dev-delivery"
-                value={formData.delivery_date || ''}
-                onChange={(e) => setFormData({ ...formData, delivery_date: e.target.value })}
-                placeholder="Ex.: Dezembro/2027"
-              />
+              {(() => {
+                const v = formData.delivery_date || ''
+                // Seletor de mês (AAAA-MM) quando o valor é vazio ou já está nesse formato;
+                // texto livre para valores antigos já digitados (ex.: "Dezembro/2027").
+                const useMonthInput = !v.trim() || /^\d{4}-\d{2}$/.test(v.trim())
+                return (
+                  <Input
+                    id="dev-delivery"
+                    type={useMonthInput ? 'month' : 'text'}
+                    value={v}
+                    onChange={(e) => setFormData({ ...formData, delivery_date: e.target.value })}
+                    placeholder="Ex.: 2027-12"
+                  />
+                )
+              })()}
             </div>
           </div>
 

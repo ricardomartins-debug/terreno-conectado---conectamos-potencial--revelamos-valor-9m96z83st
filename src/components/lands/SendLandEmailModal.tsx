@@ -20,10 +20,8 @@ import {
   CheckCircle2,
   Eye,
   ArrowLeft,
-  X,
   Loader2,
   Lock,
-  Plus,
 } from 'lucide-react'
 import { Land, LandDocument } from '@/types/crm'
 import { documentsService, emailSendsService } from '@/services/crmService'
@@ -37,6 +35,13 @@ import {
   formatSize,
   isDocUnavailable,
 } from '@/components/lands/SendLandEmailAttachments'
+import {
+  PartnerRecipientSelect,
+  buildPartnerEmailOptions,
+  PartnerEmailOption,
+} from '@/components/lands/PartnerRecipientSelect'
+import { partnersService } from '@/services/crmService'
+import type { PartnerRecord } from '@/types/crm'
 
 interface SendLandEmailModalProps {
   land: Land | null
@@ -75,18 +80,17 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
 
   const [step, setStep] = useState<'form' | 'preview'>('form')
 
-  // Destinatários
-  const [recipientInput, setRecipientInput] = useState('')
-  const [recipients, setRecipients] = useState<string[]>([])
+  // Destinatários (seleção restrita aos parceiros cadastrados)
+  const [recipients, setRecipients] = useState<PartnerEmailOption[]>([])
   const [recipientName, setRecipientName] = useState('')
+  const [partners, setPartners] = useState<PartnerRecord[]>([])
+  const [loadingPartners, setLoadingPartners] = useState(false)
 
   // CC e CCO
   const [showCc, setShowCc] = useState(false)
   const [showBcc, setShowBcc] = useState(false)
-  const [ccInput, setCcInput] = useState('')
-  const [ccList, setCcList] = useState<string[]>([])
-  const [bccInput, setBccInput] = useState('')
-  const [bccList, setBccList] = useState<string[]>([])
+  const [ccList, setCcList] = useState<PartnerEmailOption[]>([])
+  const [bccList, setBccList] = useState<PartnerEmailOption[]>([])
 
   // Conteúdo
   const [subject, setSubject] = useState('')
@@ -149,17 +153,35 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
     }
   }, [open])
 
+  // Carregar parceiros cadastrados (única fonte de destinatários permitida)
+  useEffect(() => {
+    if (!open) return
+    let isMounted = true
+    setLoadingPartners(true)
+    partnersService
+      .list()
+      .then((list) => {
+        if (isMounted) setPartners(list)
+      })
+      .catch(() => {
+        if (isMounted) setPartners([])
+      })
+      .finally(() => {
+        if (isMounted) setLoadingPartners(false)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [open])
+
   // Quando o terreno muda ou modal abre, inicializar valores
   useEffect(() => {
     if (!land || !open) return
 
     setStep('form')
-    setRecipientInput('')
     setRecipients([])
     setRecipientName('')
-    setCcInput('')
     setCcList([])
-    setBccInput('')
     setBccList([])
     setShowCc(false)
     setShowBcc(false)
@@ -194,73 +216,10 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
       })
   }, [land, open])
 
-  // Helpers de adição de e-mails
-  const isValidEmail = (email: string) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-  }
-
-  const addRecipient = () => {
-    const trimmed = recipientInput.trim()
-    if (!trimmed) return
-    if (!isValidEmail(trimmed)) {
-      toast({
-        title: 'E-mail inválido',
-        description: 'Por favor, informe um endereço de e-mail válido.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!recipients.includes(trimmed)) {
-      setRecipients([...recipients, trimmed])
-    }
-    setRecipientInput('')
-  }
-
-  const removeRecipient = (email: string) => {
-    setRecipients(recipients.filter((e) => e !== email))
-  }
-
-  const addCc = () => {
-    const trimmed = ccInput.trim()
-    if (!trimmed) return
-    if (!isValidEmail(trimmed)) {
-      toast({
-        title: 'E-mail CC inválido',
-        description: 'Por favor, informe um endereço de e-mail válido.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!ccList.includes(trimmed)) {
-      setCcList([...ccList, trimmed])
-    }
-    setCcInput('')
-  }
-
-  const removeCc = (email: string) => {
-    setCcList(ccList.filter((e) => e !== email))
-  }
-
-  const addBcc = () => {
-    const trimmed = bccInput.trim()
-    if (!trimmed) return
-    if (!isValidEmail(trimmed)) {
-      toast({
-        title: 'E-mail CCO inválido',
-        description: 'Por favor, informe um endereço de e-mail válido.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!bccList.includes(trimmed)) {
-      setBccList([...bccList, trimmed])
-    }
-    setBccInput('')
-  }
-
-  const removeBcc = (email: string) => {
-    setBccList(bccList.filter((e) => e !== email))
-  }
+  // E-mails efetivos a partir das seleções de parceiros
+  const recipientEmails = useMemo(() => recipients.map((r) => r.email), [recipients])
+  const ccEmails = useMemo(() => ccList.map((r) => r.email), [ccList])
+  const bccEmails = useMemo(() => bccList.map((r) => r.email), [bccList])
 
   // Toggle documentos
   const toggleDoc = (id: string) => {
@@ -309,29 +268,10 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
 
   // Validação para avançar para a pré-visualização
   const handleProceedToPreview = () => {
-    // Se o usuário digitou e não apertou enter/adicionar, adicionar agora
-    let finalRecipients = [...recipients]
-    if (recipientInput.trim()) {
-      if (isValidEmail(recipientInput.trim())) {
-        if (!finalRecipients.includes(recipientInput.trim())) {
-          finalRecipients.push(recipientInput.trim())
-          setRecipients(finalRecipients)
-          setRecipientInput('')
-        }
-      } else {
-        toast({
-          title: 'E-mail do destinatário inválido',
-          description: 'Corrija o e-mail digitado antes de prosseguir.',
-          variant: 'destructive',
-        })
-        return
-      }
-    }
-
-    if (finalRecipients.length === 0) {
+    if (recipients.length === 0) {
       toast({
         title: 'Destinatário obrigatório',
-        description: 'Informe pelo menos um e-mail de destinatário.',
+        description: 'Selecione pelo menos um parceiro cadastrado no campo Destinatários (Para).',
         variant: 'destructive',
       })
       return
@@ -386,9 +326,10 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
     try {
       const res = await emailSendsService.sendPresentation({
         landId: land.id,
-        recipients,
-        cc: ccList,
-        bcc: bccList,
+        partnerIds: recipients.map((r) => r.partnerId),
+        recipients: recipientEmails,
+        cc: ccEmails,
+        bcc: bccEmails,
         recipientName: recipientName.trim(),
         subject: subject.trim(),
         complementaryMessage: complementaryMessage.trim(),
@@ -400,7 +341,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
       if (res.success) {
         toast({
           title: 'E-mail enviado com sucesso!',
-          description: `Apresentação de "${land.name}" enviada para ${recipients.join(', ')} com ${effectiveSelectedIds.length} anexo(s).`,
+          description: `Apresentação de "${land.name}" enviada para ${recipientEmails.join(', ')} com ${effectiveSelectedIds.length} anexo(s).`,
         })
         onOpenChange(false)
         if (onSuccess) onSuccess()
@@ -524,54 +465,28 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                   {/* Destinatários */}
                   <div className="space-y-3">
                     <Label className="text-sm font-semibold text-slate-800 flex items-center justify-between">
-                      <span>Destinatários (Para) *</span>
+                      <span>Destinatários (Parceiros) *</span>
                       <span className="text-xs font-normal text-slate-500">
-                        Pressione Enter ou clique em Adicionar
+                        Selecione na lista de parceiros cadastrados
                       </span>
                     </Label>
 
-                    <div className="flex gap-2">
-                      <Input
-                        placeholder="exemplo@cliente.com.br"
-                        value={recipientInput}
-                        onChange={(e) => setRecipientInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            addRecipient()
-                          }
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={addRecipient}
-                        className="gap-1"
-                      >
-                        <Plus className="h-4 w-4" /> Adicionar
-                      </Button>
-                    </div>
-
-                    {recipients.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {recipients.map((em) => (
-                          <Badge
-                            key={em}
-                            variant="secondary"
-                            className="bg-blue-50 text-blue-800 border border-blue-200 pr-1 pl-2.5 py-1 text-xs gap-1"
-                          >
-                            <span>{em}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeRecipient(em)}
-                              className="text-blue-600 hover:text-blue-900 rounded p-0.5 hover:bg-blue-200/50"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
+                    <PartnerRecipientSelect
+                      partners={partners}
+                      selected={recipients}
+                      onChange={setRecipients}
+                      disabled={loadingPartners || isSending}
+                      placeholder={
+                        loadingPartners
+                          ? 'Carregando parceiros...'
+                          : 'Buscar parceiro por nome ou e-mail...'
+                      }
+                      emptyMessage="Nenhum parceiro cadastrado com e-mail ainda."
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      O envio é restrito aos parceiros/empresas parceiras cadastrados. Digitação
+                      livre de e-mail não é permitida.
+                    </p>
 
                     <div className="flex items-center gap-3 pt-1 text-xs text-slate-600">
                       {!showCc && (
@@ -598,44 +513,20 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     {showCc && (
                       <div className="space-y-1.5 pt-2 border-t border-slate-100">
                         <Label className="text-xs font-medium text-slate-700">
-                          Com Cópia (CC):
+                          Com Cópia (CC) — parceiros cadastrados:
                         </Label>
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder="copia@parceiro.com.br"
-                            value={ccInput}
-                            onChange={(e) => setCcInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                addCc()
-                              }
-                            }}
-                            className="h-8 text-xs"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={addCc}
-                            className="h-8 text-xs"
-                          >
-                            Adicionar
-                          </Button>
-                        </div>
-                        {ccList.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {ccList.map((em) => (
-                              <Badge key={em} variant="outline" className="text-xs gap-1 py-0.5">
-                                {em}
-                                <X
-                                  className="h-3 w-3 cursor-pointer"
-                                  onClick={() => removeCc(em)}
-                                />
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
+                        <PartnerRecipientSelect
+                          partners={partners}
+                          selected={ccList}
+                          onChange={setCcList}
+                          disabled={loadingPartners || isSending}
+                          size="sm"
+                          placeholder={
+                            loadingPartners
+                              ? 'Carregando parceiros...'
+                              : 'Buscar parceiro por nome ou e-mail...'
+                          }
+                        />
                       </div>
                     )}
 
@@ -643,44 +534,20 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     {showBcc && (
                       <div className="space-y-1.5 pt-2 border-t border-slate-100">
                         <Label className="text-xs font-medium text-slate-700">
-                          Cópia Oculta (CCO):
+                          Cópia Oculta (CCO) — parceiros cadastrados:
                         </Label>
-                        <div className="flex gap-2">
-                          <Input
-                            placeholder="contato@empresa.com.br"
-                            value={bccInput}
-                            onChange={(e) => setBccInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                addBcc()
-                              }
-                            }}
-                            className="h-8 text-xs"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={addBcc}
-                            className="h-8 text-xs"
-                          >
-                            Adicionar
-                          </Button>
-                        </div>
-                        {bccList.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {bccList.map((em) => (
-                              <Badge key={em} variant="outline" className="text-xs gap-1 py-0.5">
-                                {em}
-                                <X
-                                  className="h-3 w-3 cursor-pointer"
-                                  onClick={() => removeBcc(em)}
-                                />
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
+                        <PartnerRecipientSelect
+                          partners={partners}
+                          selected={bccList}
+                          onChange={setBccList}
+                          disabled={loadingPartners || isSending}
+                          size="sm"
+                          placeholder={
+                            loadingPartners
+                              ? 'Carregando parceiros...'
+                              : 'Buscar parceiro por nome ou e-mail...'
+                          }
+                        />
                       </div>
                     )}
 
@@ -774,19 +641,19 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     <div className="grid grid-cols-4 gap-2">
                       <span className="font-semibold text-slate-500">Para:</span>
                       <span className="col-span-3 font-medium text-slate-900">
-                        {recipients.join(', ')} {recipientName ? `(${recipientName})` : ''}
+                        {recipientEmails.join(', ')} {recipientName ? `(${recipientName})` : ''}
                       </span>
                     </div>
                     {ccList.length > 0 && (
                       <div className="grid grid-cols-4 gap-2">
                         <span className="font-semibold text-slate-500">CC:</span>
-                        <span className="col-span-3 text-slate-700">{ccList.join(', ')}</span>
+                        <span className="col-span-3 text-slate-700">{ccEmails.join(', ')}</span>
                       </div>
                     )}
                     {bccList.length > 0 && (
                       <div className="grid grid-cols-4 gap-2">
                         <span className="font-semibold text-slate-500">CCO:</span>
-                        <span className="col-span-3 text-slate-700">{bccList.join(', ')}</span>
+                        <span className="col-span-3 text-slate-700">{bccEmails.join(', ')}</span>
                       </div>
                     )}
                     <div className="grid grid-cols-4 gap-2">

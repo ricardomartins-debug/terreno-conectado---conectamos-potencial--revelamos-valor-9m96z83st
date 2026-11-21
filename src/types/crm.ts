@@ -281,6 +281,8 @@ export interface EmailSendRecord {
 
 export interface SendLandEmailPayload {
   landId: string
+  /** ids dos parceiros selecionados (origem obrigatória dos destinatários) */
+  partnerIds?: string[]
   recipients: string[]
   cc?: string[]
   bcc?: string[]

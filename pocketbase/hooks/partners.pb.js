@@ -442,6 +442,88 @@ routerAdd('POST', '/backend/v1/emails/send-presentation', (e) => {
     return e.json(400, { message: 'Pelo menos um e-mail de destinatário válido é obrigatório.' })
   }
 
+  // Trava de segurança no servidor: todo destinatário (Para/CC/CCO) deve pertencer ao
+  // cadastro de parceiros (e-mail principal ou de um contato do parceiro).
+  const partnerAllowed = {}
+  try {
+    const partnersList = e.app.findRecordsByFilter('partners', 'is_active = true', '', 5000, 0)
+    for (let pi = 0; pi < partnersList.length; pi++) {
+      const p = partnersList[pi]
+      const mainEmail = p.getString('email').trim().toLowerCase()
+      if (mainEmail) {
+        partnerAllowed[mainEmail] = true
+      }
+      try {
+        const contactsRaw = p.getString('contacts_data')
+        if (contactsRaw) {
+          const contacts = JSON.parse(contactsRaw)
+          if (Array.isArray(contacts)) {
+            for (let ci = 0; ci < contacts.length; ci++) {
+              const rawContactEmail = (contacts[ci] && contacts[ci].email) || ''
+              const contactEmail = String(rawContactEmail)
+                .trim()
+                .toLowerCase()
+                .replace(/^.*<\s*/i, '')
+                .replace(/\s*>.*$/i, '')
+                .trim()
+              if (contactEmail) {
+                partnerAllowed[contactEmail] = true
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+  } catch (partnersErr) {
+    // Sem acesso à coleção de parceiros não há como validar a origem: bloquear o envio.
+    return e.json(500, {
+      message:
+        'Não foi possível validar os destinatários contra o cadastro de parceiros. Envio cancelado.',
+    })
+  }
+
+  const isPartnerEmail = (em) => partnerAllowed[em] === true
+  const rejectUnknown = (list, fieldName) => {
+    const unknown = []
+    for (let i = 0; i < list.length; i++) {
+      if (!isPartnerEmail(list[i])) {
+        unknown.push(list[i])
+      }
+    }
+    if (unknown.length > 0) {
+      return unknown
+    }
+    return null
+  }
+
+  const unknownTo = rejectUnknown(recipients, 'Para')
+  if (unknownTo) {
+    return e.json(403, {
+      message:
+        'Envio bloqueado: os destinatários devem ser parceiros cadastrados (' +
+        unknownTo.join(', ') +
+        ' não consta no cadastro).',
+    })
+  }
+  const unknownCc = rejectUnknown(cc, 'CC')
+  if (unknownCc) {
+    return e.json(403, {
+      message:
+        'Envio bloqueado: os destinatários em CC devem ser parceiros cadastrados (' +
+        unknownCc.join(', ') +
+        ' não consta no cadastro).',
+    })
+  }
+  const unknownBcc = rejectUnknown(bcc, 'CCO')
+  if (unknownBcc) {
+    return e.json(403, {
+      message:
+        'Envio bloqueado: os destinatários em CCO devem ser parceiros cadastrados (' +
+        unknownBcc.join(', ') +
+        ' não consta no cadastro).',
+    })
+  }
+
   // Carregar dados atualizados do terreno
   let land
   try {

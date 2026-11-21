@@ -377,6 +377,133 @@ routerAdd('POST', '/backend/v1/users-admin/import-partners', (e) => {
   })
 })
 
+// Exclui um usuário da equipe (ação permanente).
+// Proteções (server-side, nunca confiando no cliente):
+//  - somente admin ou acesso mãe pode excluir;
+//  - não pode excluir o próprio usuário logado;
+//  - não pode excluir o acesso mãe;
+//  - não pode excluir o último administrador ativo (role admin, ativo, além do próprio);
+//  - usuário com vínculo de parceiro: apenas desvincula (partners.user_id vazio e
+//    has_login = false) — o registro do parceiro NUNCA é apagado.
+// Registra a ação em users_admin_audit (nome/e-mail do excluído e de quem excluiu).
+routerAdd('POST', '/backend/v1/users-admin/delete', (e) => {
+  // Superusuário da plataforma (deploy/migrações): sempre liberado
+  let actor = null
+  let isSuperuser = false
+  if (e.hasSuperuserAuth()) {
+    isSuperuser = true
+  } else {
+    const auth = e.auth
+    if (!auth) {
+      return e.json(401, { message: 'Não autorizado.' })
+    }
+    const isMaster = auth.getBool('is_master')
+    if (!isMaster) {
+      return e.json(403, { message: 'Acesso restrito ao acesso mãe.' })
+    }
+    actor = auth
+  }
+
+  const data = e.requestInfo().body || {}
+  const id = String(data.id || '')
+  if (!id) {
+    return e.json(400, { message: 'id é obrigatório.' })
+  }
+
+  let rec = null
+  try {
+    rec = e.app.findRecordById('_pb_users_auth_', id)
+  } catch (_) {
+    return e.json(404, { message: 'Usuário não encontrado.' })
+  }
+
+  // Nunca excluir o acesso mãe
+  if (rec.getBool('is_master')) {
+    return e.json(400, { message: 'O acesso mãe não pode ser excluído.' })
+  }
+
+  // Não excluir o próprio usuário logado
+  if (actor && rec.id === actor.id) {
+    return e.json(400, { message: 'Você não pode excluir o seu próprio usuário.' })
+  }
+
+  // Não excluir o último administrador ativo da imobiliária
+  if (rec.getString('role') === 'admin' && rec.getBool('is_active')) {
+    const activeAdmins = e.app.findRecordsByFilter(
+      '_pb_users_auth_',
+      "role = 'admin' && is_active = true && is_master = false",
+      '-created',
+      500,
+      0,
+    )
+    if (activeAdmins.length <= 1) {
+      return e.json(400, {
+        message:
+          'Este é o último administrador ativo da imobiliária. Promova outro usuário a administrador antes de excluí-lo.',
+      })
+    }
+  }
+
+  const targetName = rec.getString('name')
+  const targetEmail = rec.getString('email')
+  const targetRole = rec.getString('role')
+
+  // Vínculo com parceiro: apenas desvincular (nunca apagar o parceiro)
+  let partnerUnlinked = false
+  let partnerId = ''
+  if (rec.getString('partner_id')) {
+    partnerId = rec.getString('partner_id')
+    try {
+      const partnerRec = e.app.findRecordById('partners', partnerId)
+      if (partnerRec.getString('user_id') === rec.id) {
+        partnerRec.set('user_id', '')
+        partnerRec.set('has_login', false)
+        e.app.save(partnerRec)
+      }
+      partnerUnlinked = true
+    } catch (_) {
+      partnerUnlinked = false
+    }
+  }
+
+  // Auditoria antes de excluir (grava nome/e-mail de quem agiu e de quem foi excluído)
+  try {
+    const auditCol = e.app.findCollectionByNameOrId('users_admin_audit')
+    const audit = new Record(auditCol)
+    audit.set('action_type', 'usuario_excluido')
+    audit.set('target_user_id', rec.id)
+    audit.set('target_user_name', targetName)
+    audit.set('target_user_email', targetEmail)
+    audit.set('target_user_role', targetRole)
+    audit.set('partner_unlinked', partnerUnlinked)
+    audit.set('partner_id', partnerId)
+    audit.set('actor_user_id', isSuperuser ? 'superuser' : actor ? actor.id : '')
+    audit.set(
+      'actor_user_name',
+      isSuperuser ? 'Superusuário (deploy)' : actor ? actor.getString('name') : '',
+    )
+    audit.set('actor_user_email', isSuperuser ? '' : actor ? actor.getString('email') : '')
+    e.app.save(audit)
+  } catch (auditErr) {
+    console.warn('Falha ao registrar auditoria de exclusão de usuário:', auditErr.message)
+  }
+
+  try {
+    e.app.delete(rec)
+  } catch (delErr) {
+    return e.json(500, {
+      message:
+        'Falha ao excluir o usuário: ' + (delErr && delErr.message ? delErr.message : delErr),
+    })
+  }
+
+  return e.json(200, {
+    success: true,
+    message: 'Usuário excluído.',
+    partner_unlinked: partnerUnlinked,
+  })
+})
+
 // Bloqueia o login de usuários da equipe desativados.
 // - Vinculado à coleção 'users': não intercepta o login do superusuário da plataforma
 //   (coleção _superusers), que é o login usado pelo deploy/migrações.

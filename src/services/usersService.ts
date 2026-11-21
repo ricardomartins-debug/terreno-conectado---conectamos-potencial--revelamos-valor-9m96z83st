@@ -95,6 +95,12 @@ export const usersAdminService = {
   setActive: (params: { id: string; is_active: boolean }) =>
     post<{ success: boolean; is_active: boolean }>('/backend/v1/users-admin/set-active', params),
 
+  remove: (params: { id: string }) =>
+    post<{ success: boolean; message: string; partner_unlinked: boolean }>(
+      '/backend/v1/users-admin/delete',
+      params,
+    ),
+
   importPartners: (items: PartnerImportItem[]) =>
     post<PartnerImportResult>('/backend/v1/users-admin/import-partners', { items }),
 

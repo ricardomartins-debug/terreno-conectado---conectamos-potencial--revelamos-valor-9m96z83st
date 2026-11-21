@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-21T20:54:38.136Z",
+  "generatedAt": "2026-11-21T22:48:14.218Z",
   "collections": [
     {
       "name": "users",
@@ -1951,6 +1951,94 @@
         "CREATE INDEX idx_typology_monthly_hash ON development_typology_monthly (source_hash)",
         "CREATE INDEX idx_typology_monthly_typ ON development_typology_monthly (typology_id, mes_referencia)"
       ]
+    },
+    {
+      "name": "users_admin_audit",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "action_type",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "target_user_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_user_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "target_user_role",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "partner_unlinked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "partner_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "actor_user_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "actor_user_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "actor_user_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_users_admin_audit_created ON users_admin_audit (created DESC)"]
     }
   ]
 }

@@ -12,6 +12,8 @@ import {
   Phone,
   Building2,
   FileText,
+  MoreVertical,
+  Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -38,6 +40,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useToast } from '@/hooks/use-toast'
 import { usersAdminService, type TeamUser, type SimpleLevel } from '@/services/usersService'
 import { formatDateBr } from '@/lib/formatters'
@@ -77,6 +85,10 @@ export function UsersView() {
     null,
   )
   const [togglingId, setTogglingId] = useState<string | null>(null)
+
+  // Excluir usuário (ação permanente, só Admin)
+  const [deleteTarget, setDeleteTarget] = useState<TeamUser | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -169,6 +181,30 @@ export function UsersView() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      const res = await usersAdminService.remove({ id: deleteTarget.id })
+      setUsers((prev) => prev.filter((x) => x.id !== deleteTarget.id))
+      toast({
+        title: 'Usuário excluído',
+        description: res.partner_unlinked
+          ? 'O parceiro vinculado permaneceu cadastrado, apenas sem acesso de login.'
+          : 'A ação é permanente. O histórico dele permanece no sistema.',
+      })
+      setDeleteTarget(null)
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Falha ao excluir usuário.',
+        description: err instanceof Error ? err.message : undefined,
+      })
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -465,6 +501,29 @@ export function UsersView() {
                                 'Reativar'
                               )}
                             </Button>
+                            {isAdmin && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Ações para ${u.name || 'usuário'}`}
+                                    className="h-7 w-7 p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                                  >
+                                    <MoreVertical className="w-4 h-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-44">
+                                  <DropdownMenuItem
+                                    onClick={() => setDeleteTarget(u)}
+                                    className="text-red-600 focus:bg-red-50 focus:text-red-700 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                    Excluir usuário
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
                           </div>
                         )}
                       </td>
@@ -618,6 +677,53 @@ export function UsersView() {
               }
             >
               {confirmTarget?.active ? 'Reativar' : 'Desativar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmação de Excluir usuário (permanente, com vínculo de parceiro apenas desvinculado) */}
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o && !deleting) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-slate-600">
+                <p>
+                  Você está excluindo <span className="font-semibold">{deleteTarget?.name}</span> (
+                  {deleteTarget?.email}). Esta ação é{' '}
+                  <span className="font-semibold text-red-600">permanente</span> e não pode ser
+                  desfeita.
+                </p>
+                <p>
+                  O histórico dele (tarefas, e-mails e terrenos) permanece registrado no sistema.
+                </p>
+                {deleteTarget?.partner_id && (
+                  <p>
+                    Este usuário tem vínculo com um parceiro: o parceiro continuará cadastrado,
+                    apenas sem acesso de login.
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(ev) => {
+                ev.preventDefault()
+                handleDeleteUser()
+              }}
+              disabled={deleting}
+              className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-600"
+            >
+              {deleting && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
+              {deleting ? 'Excluindo...' : 'Excluir definitivamente'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

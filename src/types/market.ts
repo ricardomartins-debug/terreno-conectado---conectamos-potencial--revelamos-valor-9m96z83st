@@ -82,3 +82,49 @@ export interface CategoryRegionAnalysis {
 }
 
 export type MarketAnalysisGroup = CategoryRegionAnalysis
+
+// ==========================================
+// Mercado v2 — Etapa 1 (dados): tipologias + série mensal por tipologia
+// ==========================================
+
+/** De onde vem a área privativa informada (NBR 12721) */
+export type AreaOrigem = 'coberta' | 'total'
+
+export interface TypologyRecord {
+  id: string
+  development_id: string
+  name: string
+  dormitorios?: number
+  suites?: number
+  vagas?: number
+  area_coberta?: number
+  area_varanda?: number
+  area_descoberta?: number
+  area_terreno?: number
+  area_origem?: AreaOrigem
+  unidades_total?: number
+  is_archived?: boolean
+  archived_at?: string
+  archived_reason?: string
+  created: string
+  updated: string
+}
+
+export interface TypologyMonthlyRecord {
+  id: string
+  typology_id: string
+  mes_referencia: string
+  preco_tabela?: number
+  ticket_liquido?: number
+  estoque?: number
+  vendas_mes?: number
+  lancadas_mes?: number
+  distratos_mes?: number
+  source_hash?: string
+  source_file_name?: string
+  is_archived?: boolean
+  archived_at?: string
+  archived_reason?: string
+  created: string
+  updated: string
+}

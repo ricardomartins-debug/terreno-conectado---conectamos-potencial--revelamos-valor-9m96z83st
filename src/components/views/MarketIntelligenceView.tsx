@@ -49,6 +49,8 @@ import {
 import { SpreadsheetImportModal } from '@/components/market/SpreadsheetImportModal'
 import { RegionBadge } from '@/components/market/RegionBadge'
 import { toast } from '@/hooks/use-toast'
+import { importSalesTableUnits } from '@/services/typologyImport'
+import { TypologiesDialog } from '@/components/market/TypologiesDialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryBadge } from '@/components/market/CategoryColorBadge'
@@ -102,6 +104,8 @@ export function MarketIntelligenceView({
 
   const [tableModalOpen, setTableModalOpen] = useState(false)
   const [selectedDevForTables, setSelectedDevForTables] = useState<Development | null>(null)
+  const [selectedDevForTypologies, setSelectedDevForTypologies] = useState<Development | null>(null)
+  const [typologiesDialogOpen, setTypologiesDialogOpen] = useState(false)
 
   const [spreadsheetModalOpen, setSpreadsheetModalOpen] = useState(false)
   // Filtro aplicado na Análise de Mercado após uma importação de planilha
@@ -210,10 +214,37 @@ export function MarketIntelligenceView({
     }
   }
 
-  // Salvar nova versão de tabela de vendas
+  // Salvar nova versão de tabela de vendas — grava também tipologias + série
+  // mensal (Etapa 1 do Mercado v2), idempotente por hash da planilha
   const handleSaveNewTableVersion = async (data: Partial<DevelopmentSalesTable>) => {
     const created = await developmentSalesTablesService.create(data)
     setSalesTables((prev) => [created, ...prev])
+    try {
+      const result = await importSalesTableUnits({
+        developmentId: data.development_id || '',
+        sourceTableId: created.id,
+        sourceFileName: data.source_file_name || created.version_name || created.id,
+        referenceDate: data.reference_date || created.reference_date || created.created,
+        units: (data.units_data || created.units_data || []) as SalesUnitItem[],
+      })
+      if (result.skipped) {
+        toast({ title: 'Planilha já importada — nada alterado (idempotente).' })
+      } else if (result.created > 0) {
+        toast({
+          title: 'Tipologias atualizadas',
+          description:
+            `${result.created} registro(s) mensal(is) criado(s)` +
+            (result.archived ? `, ${result.archived} arquivado(s)` : '') +
+            '.',
+        })
+      }
+    } catch (e) {
+      console.error('Falha ao gravar tipologias', e)
+      toast({
+        title: 'Tabela salva, mas houve falha ao gravar tipologias.',
+        variant: 'destructive',
+      })
+    }
     return created
   }
 
@@ -297,6 +328,28 @@ export function MarketIntelligenceView({
       },
       user?.name || 'Usuário',
     )
+
+    // Tipologias + série mensal (Etapa 1 do Mercado v2) — idempotente por hash
+    try {
+      const typRes = await importSalesTableUnits({
+        developmentId: dev.id,
+        sourceTableId: createdTable.id,
+        sourceFileName: payload.fileName,
+        referenceDate: createdTable.reference_date,
+        units: payload.units,
+      })
+      if (!typRes.skipped) {
+        toast({
+          title: 'Tipologias registradas',
+          description:
+            `${typRes.created} registro(s) mensal(is)` +
+            (typRes.archived ? `, ${typRes.archived} anterior(es) arquivado(s)` : '') +
+            '.',
+        })
+      }
+    } catch (e) {
+      console.error('Falha ao gravar tipologias do import', e)
+    }
 
     // Atualiza estado local
     if (!payload.existingDevelopmentId) {
@@ -464,6 +517,7 @@ export function MarketIntelligenceView({
                     <TableHead className="w-[180px] text-xs">Localização</TableHead>
                     <TableHead className="w-[130px] text-xs">Estágio</TableHead>
                     <TableHead className="w-[140px] text-xs">Tabela de Vendas</TableHead>
+                    <TableHead className="w-[110px] text-xs">Tipologias</TableHead>
                     <TableHead className="w-[120px] text-xs">Mapa</TableHead>
                     <TableHead className="w-[100px] text-xs text-right">Ações</TableHead>
                   </TableRow>
@@ -471,13 +525,13 @@ export function MarketIntelligenceView({
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
+                      <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
                         Carregando empreendimentos...
                       </TableCell>
                     </TableRow>
                   ) : filteredDevelopments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-xs text-slate-500">
+                      <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
                         Nenhum empreendimento encontrado para os filtros selecionados.
                       </TableCell>
                     </TableRow>
@@ -589,6 +643,23 @@ export function MarketIntelligenceView({
                             )}
                           </TableCell>
 
+                          {/* Tipologias (Etapa 1 Mercado v2) */}
+                          <TableCell>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedDevForTypologies(dev)
+                                setTypologiesDialogOpen(true)
+                              }}
+                              className="h-7 text-xs gap-1.5 border-brand-line text-brand-grafite hover:bg-brand-papel"
+                            >
+                              <Layers className="w-3.5 h-3.5 text-brand-terracota" />
+                              Ver
+                            </Button>
+                          </TableCell>
+
                           {/* Mapa */}
                           <TableCell>
                             {dev.lat && dev.lng ? (
@@ -677,6 +748,13 @@ export function MarketIntelligenceView({
         development={selectedDevForEdit}
         onSave={handleSaveDevelopment}
         onOpenMapWithCoordinates={onOpenMapWithCoordinates}
+      />
+
+      {/* Modal de Tipologias e Estoque Mensal (Etapa 1 Mercado v2) */}
+      <TypologiesDialog
+        open={typologiesDialogOpen}
+        onOpenChange={setTypologiesDialogOpen}
+        development={selectedDevForTypologies}
       />
 
       {/* Modal de Gestão de Tabelas de Vendas */}

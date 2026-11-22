@@ -6,12 +6,12 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LogoMark, BRAND_SLOGAN } from '@/components/brand/LogoMark'
 import { APP_VERSION } from '@/lib/appVersion'
-import { Lock, Mail, Loader2, ShieldCheck } from 'lucide-react'
+import { Lock, Mail, Loader2 } from 'lucide-react'
 
 export function LoginScreen() {
   const { login } = useAuth()
-  const [email, setEmail] = useState('ricardos.martins@hotmail.com')
-  const [password, setPassword] = useState('Skip@Pass')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,16 +27,6 @@ export function LoginScreen() {
     } finally {
       setLoading(false)
     }
-  }
-
-  const fillDemoAdmin = () => {
-    setEmail('ricardos.martins@hotmail.com')
-    setPassword('Skip@Pass')
-  }
-
-  const fillDemoPartner = () => {
-    setEmail('paulo@habitaeng.com.br')
-    setPassword('Skip@Pass')
   }
 
   return (
@@ -123,37 +113,6 @@ export function LoginScreen() {
                 )}
               </Button>
             </form>
-
-            <div className="mt-6 pt-4 border-t border-brand-line">
-              <div className="rounded-lg bg-brand-papel p-3 border border-brand-line text-xs text-brand-grafite-muted">
-                <div className="flex items-center gap-1.5 font-semibold text-brand-grafite mb-1">
-                  <ShieldCheck className="w-4 h-4 text-brand-terracota" /> Acesso Administrador
-                  Inicial
-                </div>
-                <p className="mb-2">Usuário padrão configurado na plataforma Skip Cloud:</p>
-                <div className="flex items-center justify-between bg-white/90 px-2.5 py-1.5 rounded border border-brand-line text-brand-grafite font-mono text-[11px]">
-                  <span>ricardos.martins@hotmail.com</span>
-                  <button
-                    type="button"
-                    onClick={fillDemoAdmin}
-                    className="text-brand-terracota hover:underline font-sans font-medium"
-                  >
-                    Usar dados
-                  </button>
-                </div>
-
-                <div className="mt-2 pt-2 border-t border-brand-line flex items-center justify-between text-[11px]">
-                  <span>Portal do Parceiro:</span>
-                  <button
-                    type="button"
-                    onClick={fillDemoPartner}
-                    className="text-brand-terracota hover:underline font-medium"
-                  >
-                    Entrar como Parceiro (Habita Eng.)
-                  </button>
-                </div>
-              </div>
-            </div>
           </CardContent>
         </Card>
 

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LogoMark, BRAND_SLOGAN } from '@/components/brand/LogoMark'
+import { APP_VERSION } from '@/lib/appVersion'
 import { Lock, Mail, Loader2, ShieldCheck } from 'lucide-react'
 
 export function LoginScreen() {
@@ -156,8 +157,14 @@ export function LoginScreen() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-brand-grafite-muted/80 mt-6">
-          &copy; {new Date().getFullYear()} Terreno Conectado. Todos os direitos reservados.
+        <div className="flex items-center justify-center gap-2 mt-6 text-xs text-brand-grafite-muted/80">
+          <span>
+            &copy; {new Date().getFullYear()} Terreno Conectado. Todos os direitos reservados.
+          </span>
+        </div>
+        {/* Versão do build visível ANTES do login — diagnóstico rápido de build desatualizado */}
+        <p className="text-center text-[11px] font-semibold text-brand-terracota/90 mt-1 tracking-wide select-none">
+          {APP_VERSION}
         </p>
       </div>
     </div>

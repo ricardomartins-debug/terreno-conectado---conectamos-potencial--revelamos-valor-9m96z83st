@@ -24,6 +24,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { LogoMark } from '@/components/brand/LogoMark'
+import { APP_VERSION } from '@/lib/appVersion'
 
 export type NavTab =
   | 'kanban'
@@ -293,7 +294,7 @@ export function AppSidebar({
 
         {/* App version — permite confirmar em tela se o navegador está no build novo */}
         <div className="px-4 pb-2 text-[10px] text-neutral-500 text-center tracking-wide select-none">
-          v0.0.84
+          {APP_VERSION}
         </div>
 
         {/* User profile & Logout */}

@@ -291,6 +291,11 @@ export function AppSidebar({
           })}
         </nav>
 
+        {/* App version — permite confirmar em tela se o navegador está no build novo */}
+        <div className="px-4 pb-2 text-[10px] text-neutral-500 text-center tracking-wide select-none">
+          v0.0.84
+        </div>
+
         {/* User profile & Logout */}
         <div className="p-3 border-t border-neutral-800 bg-neutral-900/60">
           <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-neutral-800/80 border border-neutral-700/80 shadow-2xs">

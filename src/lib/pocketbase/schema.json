@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T00:30:11.965Z",
+  "generatedAt": "2026-11-23T00:41:56.179Z",
   "collections": [
     {
       "name": "users",
@@ -2087,7 +2087,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["login", "setup"]
+          "selectValues": ["login", "setup", "reset_password"]
         },
         {
           "name": "code_hash",

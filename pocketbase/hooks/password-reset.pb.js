@@ -145,7 +145,12 @@ routerAdd('POST', '/backend/v1/password-reset/request', (e) => {
   touchRequestAttempt()
 
   // Envia o e-mail pela conta GMAIL DO DONO (Conectores, owner_toolkits).
+  // Regra executeAsOwner: nenhum argumento pode vir do corpo da requisição
+  // (senão este hook viraria um retransmissor aberto do Gmail do dono).
+  // Destinatário = SEMPRE o e-mail canônico do registro, buscado no banco
+  // pelo e-mail informado — o campo body nunca chega ao send.
   const userName = user.getString('name') || ''
+  const canonicalEmail = user.email()
   const html =
     '<div style="font-family: Arial, Helvetica, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background-color: #F2EFE8; border-radius: 12px;">' +
     '<h2 style="color:#1C1C1C; margin: 0 0 8px 0;">Terreno Conectado</h2>' +
@@ -163,7 +168,7 @@ routerAdd('POST', '/backend/v1/password-reset/request', (e) => {
 
   try {
     const r = $connectors.executeAsOwner('GMAIL_SEND_EMAIL', {
-      recipient_email: email,
+      recipient_email: canonicalEmail,
       subject: 'Terreno Conectado — código de redefinição de senha',
       body: html,
       is_html: true,

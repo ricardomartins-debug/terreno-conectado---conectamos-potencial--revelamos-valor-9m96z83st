@@ -108,21 +108,22 @@ export const PartnerRecipientSelect: React.FC<PartnerRecipientSelectProps> = ({
   const queryTouched = query.trim().length > 0
   const normQuery = normalize(query)
 
-  // Haystack pré-normalizado por opção — a filtragem acontece a CADA caractere digitado
-  // (state `query` -> `normQuery` -> `matches`), em nome, e-mail ou contato do parceiro.
-  const optionsWithHaystack = useMemo(
+  // Prefixo pré-normalizado por opção — a filtragem acontece a CADA caractere digitado
+  // (state `query` -> `normQuery` -> `matches`) e casa SOMENTE o INÍCIO do NOME do
+  // parceiro: letra no meio do nome ou do e-mail NÃO conta como correspondência.
+  const optionsWithPrefix = useMemo(
     () =>
       options.map((o) => ({
         ...o,
-        haystack: normalize(`${o.label} ${o.email} ${o.contactLabel ?? ''}`),
+        namePrefix: normalize(o.label),
       })),
     [options],
   )
 
   const matches = useMemo(() => {
-    if (!normQuery) return optionsWithHaystack
-    return optionsWithHaystack.filter((o) => o.haystack.includes(normQuery))
-  }, [optionsWithHaystack, normQuery])
+    if (!normQuery) return optionsWithPrefix
+    return optionsWithPrefix.filter((o) => o.namePrefix.startsWith(normQuery))
+  }, [optionsWithPrefix, normQuery])
 
   const selectable = useMemo(
     () =>

@@ -106,33 +106,24 @@ export const PartnerRecipientSelect: React.FC<PartnerRecipientSelectProps> = ({
   const selectedEmails = useMemo(() => new Set(selected.map((s) => s.email)), [selected])
 
   const queryTouched = query.trim().length > 0
+
+  // FILTRO REESCRITO (v0.0.92) — à prova de falhas e SEM useMemo em cadeia:
+  // a lista exibida é calculada DIRETAMENTE do estado `query` a cada render.
+  // Casa SOMENTE o INÍCIO do NOME do parceiro, sem acentos e sem diferenciar
+  // maiúsculas: letra no meio do nome ou do e-mail NÃO conta como correspondência.
+  // (Motivo do rewrite: relato de "b" continuava mostrando Aviv/Avos apesar do
+  // filtro prefixo; a cadeia de useMemo anterior era a única parte não trivial
+  // do caminho de render e foi eliminada por completo.)
   const normQuery = normalize(query)
-
-  // Prefixo pré-normalizado por opção — a filtragem acontece a CADA caractere digitado
-  // (state `query` -> `normQuery` -> `matches`) e casa SOMENTE o INÍCIO do NOME do
-  // parceiro: letra no meio do nome ou do e-mail NÃO conta como correspondência.
-  const optionsWithPrefix = useMemo(
-    () =>
-      options.map((o) => ({
-        ...o,
-        namePrefix: normalize(o.label),
-      })),
-    [options],
-  )
-
-  const matches = useMemo(() => {
-    if (!normQuery) return optionsWithPrefix
-    return optionsWithPrefix.filter((o) => o.namePrefix.startsWith(normQuery))
-  }, [optionsWithPrefix, normQuery])
-
-  const selectable = useMemo(
-    () =>
-      matches.map((o) => ({
-        ...o,
-        disabled: selectedIds.has(o.partnerId) || selectedEmails.has(o.email),
-      })),
-    [matches, selectedIds, selectedEmails],
-  )
+  const selectable = (() => {
+    const filtered = normQuery
+      ? options.filter((o) => normalize(o.label).startsWith(normQuery))
+      : options
+    return filtered.map((o) => ({
+      ...o,
+      disabled: selectedIds.has(o.partnerId) || selectedEmails.has(o.email),
+    }))
+  })()
 
   const anyMatch = selectable.length > 0
   const noResults = queryTouched && !anyMatch
@@ -239,7 +230,6 @@ export const PartnerRecipientSelect: React.FC<PartnerRecipientSelectProps> = ({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          onBlur={() => setQuery('')}
           placeholder={selected.length === 0 ? placeholder : ''}
           className={cn(
             'flex-1 min-w-[140px] border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 px-1 h-7',

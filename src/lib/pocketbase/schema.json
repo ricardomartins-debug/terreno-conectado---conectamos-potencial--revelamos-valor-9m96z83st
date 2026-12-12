@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T01:23:33.374Z",
+  "generatedAt": "2026-12-12T20:09:53.768Z",
   "collections": [
     {
       "name": "users",
@@ -7,9 +7,9 @@
       "apiRules": {
         "list": "@request.auth.is_master = true || id = @request.auth.id",
         "view": "@request.auth.is_master = true || id = @request.auth.id",
-        "create": "",
-        "update": "",
-        "delete": ""
+        "create": "@request.auth.is_master = true",
+        "update": "@request.auth.is_master = true",
+        "delete": "@request.auth.is_master = true"
       },
       "fields": [
         {

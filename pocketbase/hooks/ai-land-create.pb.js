@@ -14,6 +14,9 @@ routerAdd(
     if (role === 'parceiro') {
       return e.json(403, { error: 'Somente a equipe interna pode cadastrar terrenos.' })
     }
+    if (!e.hasSuperuserAuth() && ['admin', 'gestor', 'colaborador'].indexOf(role) === -1) {
+      return e.json(403, { error: 'Somente a equipe interna pode cadastrar terrenos.' })
+    }
 
     const body = e.requestInfo().body || {}
     const message = (body.message || '').trim()
@@ -74,6 +77,12 @@ routerAdd(
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Faça login para usar o assistente.')
     if (auth.getString('role') === 'parceiro') {
+      return e.json(403, { error: 'Somente a equipe interna pode anexar documentos.' })
+    }
+    if (
+      !e.hasSuperuserAuth() &&
+      ['admin', 'gestor', 'colaborador'].indexOf(auth.getString('role')) === -1
+    ) {
       return e.json(403, { error: 'Somente a equipe interna pode anexar documentos.' })
     }
 
@@ -183,6 +192,12 @@ routerAdd(
     const auth = e.auth
     if (!auth) return e.unauthorizedError('Faça login para usar o assistente.')
     if (auth.getString('role') === 'parceiro') {
+      return e.json(403, { error: 'Somente a equipe interna pode cadastrar terrenos.' })
+    }
+    if (
+      !e.hasSuperuserAuth() &&
+      ['admin', 'gestor', 'colaborador'].indexOf(auth.getString('role')) === -1
+    ) {
       return e.json(403, { error: 'Somente a equipe interna pode cadastrar terrenos.' })
     }
 

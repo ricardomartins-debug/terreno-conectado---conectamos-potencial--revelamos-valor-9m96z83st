@@ -11,4 +11,4 @@
  * se a tela mostrar uma versão anterior a esta, o navegador está com cache
  * do HTML antigo ou o site publicado ainda não foi republicado.
  */
-export const APP_VERSION = 'v0.0.93'
+export const APP_VERSION = 'v0.0.94'

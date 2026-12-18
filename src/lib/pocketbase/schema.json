@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T20:09:53.768Z",
+  "generatedAt": "2026-12-18T12:02:57.860Z",
   "collections": [
     {
       "name": "users",
@@ -168,7 +168,7 @@
       "name": "lands",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
+        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || (@collection.partners.user_id ?= @request.auth.id && @collection.partners.allowed_land_ids ?~ id))",
         "view": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
         "create": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
         "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
@@ -587,7 +587,7 @@
       "name": "land_documents",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
+        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || (@collection.partners.user_id ?= @request.auth.id && @collection.partners.allowed_land_ids ?~ land_id))",
         "view": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
         "create": "@request.auth.id != '' && @request.auth.role != 'consulta'",
         "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
@@ -671,7 +671,7 @@
       "name": "land_history",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
+        "list": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || (@collection.partners.user_id ?= @request.auth.id && @collection.partners.allowed_land_ids ?~ land_id))",
         "view": "@request.auth.id != '' && (@request.auth.role != 'parceiro' || @collection.partners.user_id ?= @request.auth.id)",
         "create": "@request.auth.id != '' && @request.auth.role != 'consulta'",
         "update": "@request.auth.id != '' && @request.auth.role != 'parceiro' && @request.auth.role != 'consulta'",
